@@ -36,6 +36,7 @@ import { mirror } from './lib/mirror.js';
 import { saveAttachment, attachmentFile, attachmentByName } from './lib/attachments.js';
 import { PORT, PROXY_PORT, PUBLIC_URL, APP_NAME, profile, clientConfig } from './lib/config.js';
 import { registerCore, routeParams } from './lib/core-routes.js';
+import { rollStats } from './lib/habits.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { clock, validAt } from './lib/clock.js';
 import { report, replyRemote, startSync as feedbackSync } from './lib/feedback.js';
@@ -112,7 +113,13 @@ const routes = [];
 const route = (method, pattern, handler) => routes.push({ method, re: new RegExp(`^${pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`), handler });
 
 // the vault-only API (shared with the iOS app), plus what only this Mac has: agent runs, voice
-registerCore(route, { stateExtras: () => ({ voice: voiceAvailable(), runs: [...runs.values()].map(publicRun), agents: agentsAvailable(), timers: Timers.list() }) });
+registerCore(route, {
+  stateExtras: () => ({ voice: voiceAvailable(), runs: [...runs.values()].map(publicRun), agents: agentsAvailable(), timers: Timers.list() }),
+  // a saved review of a week that is over rolls its habit check-ins into 50_reviews/habit-stats.csv (vault
+  // 50_reviews/CLAUDE.md step 11; until 2026-11-22 a review agent ran scripts/roll-habit-stats.mjs, and Cosy's machine
+  // has no copy, so stats stood at 10 Oct). Only here: the phone's vault copy doesn't move files to the archive.
+  onWeeklySaved: (w) => { if (w.end < V.localDate()) { const r = rollStats({ through: w.end }); console.log(`[weekly] habits rolled through ${r.through}: ${r.habits} habits, ${r.archived.length} days archived`); } },
+});
 
 route('POST', '/api/feedback', (_, __, b) => report(b));
 route('POST', '/api/device-log', (_, __, b) => DeviceLog.save(b)); // the iPhone app's log, when its owner shares it (lib/device-log.js)

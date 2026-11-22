@@ -1631,10 +1631,11 @@ document.addEventListener('input', (e) => { if (e.target.matches('[data-wr]')) (
 async function saveWeeklyNotes() {
   const notes = Object.fromEntries($$('[data-wr]').map((x) => [x.dataset.wr, x.value]));
   if (!Object.values(notes).some((v) => v.trim())) return toast('Write at least one note');
-  S.weekly = await api('PUT', '/api/weekly', { notes });
+  const r = await api('PUT', '/api/weekly', { notes });
+  S.weekly = r;
   S.wrDraft = null;
-  toast('Review saved');
-  renderMain();
+  toast(r.closed?.length ? 'Review saved · the weekly review task is done' : 'Review saved');
+  if (r.closed?.length) await load(); else renderMain();
 }
 
 // ---------- feedback about the app: from any screen (menu, ⌘K, voice "баг: …"); lib/feedback.js ----------
@@ -2685,6 +2686,7 @@ function renderDrawer(force) {
       <div class="dr-title"><button class="check p-${t.priority} ${done ? 'done' : ''}" data-act="${done ? 'reopen' : 'complete'}"></button>
         <textarea class="title-in" id="f-title" rows="1">${esc(t.title)}</textarea></div>
       <div class="props">${propsHtml(t, done, seg)}</div>
+      ${t.screen === 'weekly' && !done ? '<div class="dr-screen"><button class="btn primary" data-act="open-weekly">↻ Open Weekly review</button><span class="muted">Save review there completes this task</span></div>' : ''}
       ${t.woop || S.drShow.has('woop') ? woopHtml(t, done) : ''}
       ${t.checklist ? checklistHtml(t, done) : ''}
       ${taskChatHtml(t)}
@@ -3680,6 +3682,7 @@ document.addEventListener('click', async (e) => {
     case 'why-close': S.why = null; return renderFocus();
     case 'breakdown': return breakDown(a.dataset.id || null);
     case 'mode-inbox': return startMode('inbox');
+    case 'open-weekly': S.openId = null; location.hash = '#/weekly'; return render();
     case 'mode-review': return startMode('review');
     case 'tri-project': return triage({ project: a.dataset.slug }, `# ${proj(a.dataset.slug)?.title || a.dataset.slug}`);
     case 'tri-newproject': return projectModal(null, { onCreated: (np) => triage({ project: np.slug }, `# ${np.title}`) });
