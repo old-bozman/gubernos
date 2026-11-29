@@ -718,7 +718,7 @@ function capturesHtml() {
       ${capPreview(it) ? `<div class="cap-prev" data-act="cap-toggle">${esc(capPreview(it))}</div>` : ''}
       ${triageHtml(it)}
       <div class="cap-b md" hidden>${md(it.body, false)}</div>
-      <div class="cap-actions">${it.triage?.kind === 'trash' ? '<button class="btn primary" data-act="cap-trash" title="The agent thinks it’s noise — kept in the archive as trash">Delete</button>' : ''}${it.triage?.kind === 'task' ? '<button class="btn primary" data-act="cap-apply" title="Create the task the agent proposes and archive the note">✦ Make it a task</button><button class="btn" data-act="cap-task" title="Edit the proposal first">Task…</button>' : `<button class="btn ${it.triage?.kind === 'trash' ? '' : 'primary'}" data-act="cap-task">Task</button>`}<button class="btn" data-act="cap-project">Project</button><button class="btn" data-act="cap-goal">Goal</button>
+      <div class="cap-actions">${it.triage?.kind === 'trash' ? '<button class="btn primary" data-act="cap-trash" title="The agent thinks it’s noise — kept in the archive as trash">Delete</button>' : ''}${it.triage?.kind === 'decision' ? '<button class="btn primary" data-act="cap-decision" title="It’s a choice, not an action: open it as a decision and archive the note">✦ Make it a decision</button>' : ''}${it.triage?.kind === 'task' ? '<button class="btn primary" data-act="cap-apply" title="Create the task the agent proposes and archive the note">✦ Make it a task</button><button class="btn" data-act="cap-task" title="Edit the proposal first">Task…</button>' : `<button class="btn ${['trash', 'decision'].includes(it.triage?.kind) ? '' : 'primary'}" data-act="cap-task">Task</button>`}<button class="btn" data-act="cap-project">Project</button><button class="btn" data-act="cap-goal">Goal</button>
         <button class="btn agentish" data-act="cap-agent">✦ Agent</button><button class="btn" data-act="cap-ask" title="Discuss with the agent">Ask</button>
         <button class="btn ghost" data-act="cap-done">Archive</button>${it.triage?.kind === 'trash' ? '' : '<button class="btn ghost" data-act="cap-trash" title="Remove it (kept in the archive as trash)">Delete</button>'}</div>
     </div>`).join('')}</div>`;
@@ -3977,6 +3977,17 @@ document.addEventListener('click', async (e) => {
           priority: t.priority || 'planned', assigned: t.assigned || 'me', agent: t.assigned === 'agent' ? t.agent || null : null, project: t.project || null, source: it.source === 'mail' ? 'email' : 'agent' });
         await api('POST', `/api/items/${encodeURIComponent(it.id)}/process`, { outcome: 'task', taskId: nt.id });
         replaceTask(nt); toast(`Added “${nt.title.slice(0, 40)}”`, 'Open', () => { S.openId = nt.id; render(); });
+      } catch (err) { a.disabled = false; return toast(err.message); }
+      return load();
+    }
+    case 'cap-decision': {
+      const it = S.data.inbox.find((x) => x.id === a.closest('[data-item]').dataset.item), t = it?.triage;
+      if (!t) return;
+      a.disabled = true;
+      try {
+        const d = await api('POST', '/api/decisions', { question: t.title || it.title, about: t.project ? [t.project] : [], note: `From inbox capture [[${it.id}]]${it.sender ? ` (${it.sender})` : ''}: ${it.body.replace(/\s+/g, ' ').slice(0, 600)}` });
+        await api('POST', `/api/items/${encodeURIComponent(it.id)}/process`, { outcome: 'processed', decision: d.slug });
+        toast(`Decision: “${(t.title || it.title).slice(0, 40)}”`, 'Open', () => { location.hash = '#/decisions'; });
       } catch (err) { a.disabled = false; return toast(err.message); }
       return load();
     }
