@@ -130,6 +130,11 @@ for it: ▶ Queue (or a bug report) sets `assigned: agent, agent: dev, agent_sta
   or lib/ changed; then hand it back as above (log line + `agent_state: review`, or `blocked` with the question). A
   product choice the task doesn't settle → blocked with the question, before building.
 - The owner's ongoing conversation comes first: take the queue between turns, not in the middle of their request.
+- The fallback: every Claude Code restart (updates) kills the session's watcher, and the session then sleeps until the
+  owner writes. On the developer's Mac launchd runs `scripts/dev-fallback.mjs` every minute (`scripts/dev-watch.plist`,
+  installed by the owner): when tasks are queued and the heartbeat in `data/dev-session.json` is older than 90 s, it
+  starts one headless `claude -p --permission-mode auto` run in the vault folder to take them (lock `data/dev-fallback.lock`,
+  logs `data/dev-fallback/`, an hour at most). A live session watcher always comes first.
 - Reports from other people's installs (label `from-user`, `<!-- inbox:N -->` in the body; config.json `feedbackInbox`,
   `lib/feedback-inbox.js`) come into the same queue every 5 minutes. The issue body says how to fetch the snapshot.
   To ask the reporter, `gh issue comment N -R <feedbackInbox> -b "…"` (plain words, no internals), log it, and set the
