@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- The dev queue's fallback on the developer's Mac (AGENTS.md → Dev session): every minute, scripts/dev-fallback.mjs.
+<!-- The dev queue's fallback on the developer's Mac (AGENTS.md → Dev session): every 10 minutes, scripts/dev-fallback.mjs.
      Install: cp scripts/dev-watch.plist ~/Library/LaunchAgents/com.alex.gubernos.dev-watch.plist &&
               launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.alex.gubernos.dev-watch.plist
      Remove:  launchctl bootout gui/$(id -u)/com.alex.gubernos.dev-watch -->
@@ -18,7 +18,7 @@
     <key>PATH</key><string>/Users/alex/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
     <key>HOME</key><string>/Users/alex</string>
   </dict>
-  <key>StartInterval</key><integer>60</integer>
+  <key>StartInterval</key><integer>600</integer>
   <key>RunAtLoad</key><true/>
   <key>StandardOutPath</key><string>/Users/alex/dev/gubernos/data/dev-fallback.log</string>
   <key>StandardErrorPath</key><string>/Users/alex/dev/gubernos/data/dev-fallback.log</string>

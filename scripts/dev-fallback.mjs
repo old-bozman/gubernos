@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The dev queue's fallback (AGENTS.md → Dev session), run by launchd every minute (com.alex.gubernos.dev-watch): when
+// The dev queue's fallback (AGENTS.md → Dev session), run by launchd every 10 minutes (com.alex.gubernos.dev-watch): when
 // tasks are queued for the dev agent and no Claude Code session is watching the queue (scripts/dev-queue.mjs's heartbeat
 // in data/dev-session.json is older than 90 s), it starts a headless Claude Code run to take them, one run at a time.
 // Why: the session's own watcher is a background shell, and every Claude Code restart (updates: five in the week to

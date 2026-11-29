@@ -131,7 +131,7 @@ for it: ▶ Queue (or a bug report) sets `assigned: agent, agent: dev, agent_sta
   product choice the task doesn't settle → blocked with the question, before building.
 - The owner's ongoing conversation comes first: take the queue between turns, not in the middle of their request.
 - The fallback: every Claude Code restart (updates) kills the session's watcher, and the session then sleeps until the
-  owner writes. On the developer's Mac launchd runs `scripts/dev-fallback.mjs` every minute (`scripts/dev-watch.plist`,
+  owner writes. On the developer's Mac launchd runs `scripts/dev-fallback.mjs` every 10 minutes (`scripts/dev-watch.plist`,
   installed by the owner): when tasks are queued and the heartbeat in `data/dev-session.json` is older than 90 s, it
   starts one headless `claude -p --permission-mode auto` run in the vault folder to take them (lock `data/dev-fallback.lock`,
   logs `data/dev-fallback/`, an hour at most). A live session watcher always comes first.
