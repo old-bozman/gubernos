@@ -5836,7 +5836,15 @@ function searchResults(q) {
     const score = has(title) ? (title.startsWith(words[0]) ? 0 : 1) : 2; // title hits first, then notes/labels/project
     return { t, score };
   }).filter(Boolean).sort((a, b) => a.score - b.score || byPri(a.t, b.t)).slice(0, 25).map((x) => x.t);
-  return { projects, tasks };
+  // completed tasks, when asked (2026-11-29 Alex: nothing open matched, but a done task may), newest first
+  const done = S.searchDone === q ? (S.logbook || []).filter((t) => has(`${t.title} ${t.body || ''} ${(proj(t.project)?.title || t.project || '')}`.toLowerCase()))
+    .sort((a, b) => String(b.completed || '').localeCompare(String(a.completed || ''))).slice(0, 25) : [];
+  return { projects, tasks, done };
+}
+async function searchCompleted(q) {
+  S.searchDone = q;
+  if (!S.logbook) { renderSearch(); try { S.logbook = await api('GET', '/api/logbook'); } catch { /* offline: nothing to add */ } }
+  if ((S.q || '').trim() === q) renderSearch();
 }
 function markHits(text, q) {
   let h = esc(text);
@@ -5848,14 +5856,17 @@ function renderSearch() {
   if (!box) return;
   const q = (S.q || '').trim();
   if (!q) { box.hidden = true; box.innerHTML = ''; return; }
-  const { projects, tasks, semantic } = searchResults(q);
-  S.searchItems = [...projects.map((p) => ({ kind: 'p', id: p.slug })), ...tasks.map((t) => ({ kind: 't', id: t.id }))];
+  const { projects, tasks, semantic, done = [] } = searchResults(q);
+  S.searchItems = [...projects.map((p) => ({ kind: 'p', id: p.slug })), ...tasks.map((t) => ({ kind: 't', id: t.id })), ...done.map((t) => ({ kind: 't', id: t.id }))];
+  const askDone = S.searchDone === q ? '' : '<button class="linkbtn sr-sem" data-act="sr-done">✓ Search completed</button>';
+  const doneHtml = () => (done.length ? `<div class="sr-h">Completed <span class="c">${done.length}</span></div>${done.map((t) => `<button class="sr-item ${k++ === S.searchSel ? 'on' : ''}" data-act="sr-go" data-kind="t" data-id="${esc(t.id)}"><span class="check sm done"></span><span class="sr-body"><span class="sr-t">${markHits(t.title, q)}</span><span class="sr-m">${t.completed ? `done ${esc(dateLabel(iso(new Date(t.completed)))[0])}` : 'done'}${t.project ? ` · # ${esc(proj(t.project)?.title || t.project)}` : ''}</span></span></button>`).join('')}`
+    : S.searchDone === q && S.logbook ? '<div class="empty">Nothing completed matches either.</div>' : '');
   S.searchSel = Math.min(S.searchSel || 0, Math.max(0, S.searchItems.length - 1));
   let k = 0;
   const item = (html, kind, id) => `<button class="sr-item ${k++ === S.searchSel ? 'on' : ''}" data-act="sr-go" data-kind="${kind}" data-id="${esc(id)}">${html}</button>`;
   box.hidden = false;
   box.innerHTML = S.semantic?.q === q && S.semantic.loading ? '<div class="vstatus sr-wait"><span class="spin"></span>Searching by meaning…</div>'
-    : !S.searchItems.length ? `<div class="empty">No open tasks or projects match.</div>${S.semantic?.q === q ? '' : '<button class="linkbtn sr-sem" data-act="sr-semantic">✦ Search by meaning</button>'}`
+    : !S.searchItems.length ? `<div class="empty">No open tasks or projects match.</div>${askDone}${doneHtml()}${S.semantic?.q === q ? '' : '<button class="linkbtn sr-sem" data-act="sr-semantic">✦ Search by meaning</button>'}`
     : `${projects.length ? `<div class="sr-h">Projects</div>${projects.map((p) => item(`<span class="dot cat-${p.category || 'none'}"></span><span class="sr-t">${markHits(p.title, q)}</span>`, 'p', p.slug)).join('')}` : ''}
        ${semantic ? '<div class="sr-h sr-note">✦ matched by meaning</div>' : ''}
        ${tasks.length ? `<div class="sr-h">Tasks <span class="c">${tasks.length}</span></div>${tasks.map((t) => {
@@ -5864,7 +5875,7 @@ function renderSearch() {
          if (t.due) { const [l, c] = dateLabel(t.due); bits.push(`<span class="${c}">◷ ${l}</span>`); }
          if (t.assigned === 'agent') bits.push('<span class="pill agent">✦</span>');
          return item(`<span class="check sm p-${t.priority}"></span><span class="sr-body"><span class="sr-t">${markHits(t.title, q)}</span>${bits.length ? `<span class="sr-m">${bits.join(' · ')}</span>` : ''}</span>`, 't', t.id);
-       }).join('')}` : ''}`;
+       }).join('')}` : ''}${doneHtml()}${askDone}`;
   box.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
   if (matchMedia('(max-width: 800px)').matches) box.style.top = `${$('#search').getBoundingClientRect().bottom + 6}px`; // right under the box
 }
@@ -5886,6 +5897,7 @@ async function semanticSearch(q) {
 }
 document.addEventListener('mousedown', (e) => {
   if (e.target.closest('[data-act="sr-semantic"]')) { e.preventDefault(); return semanticSearch((S.q || '').trim()); }
+  if (e.target.closest('[data-act="sr-done"]')) { e.preventDefault(); return searchCompleted((S.q || '').trim()); }
   const b = e.target.closest('[data-act="sr-go"]');
   if (b) { e.preventDefault(); return searchGo(b.dataset.kind, b.dataset.id); }
   if (!e.target.closest('.search-wrap, #mic')) { // tapping elsewhere ends the search
