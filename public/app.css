@@ -1757,3 +1757,9 @@ button.dc-ev:hover, .dc-ev.cal-hl { box-shadow: 0 0 0 2px var(--accent); z-index
 .key-howto ol { margin: 6px 0 4px 18px; padding: 0; }
 .key-howto li { margin: 2px 0; }
 .key-howto code { font-size: 12px; }
+
+/* Phone: every field 16px or more, last in the file so nothing later overrides it (2026-11-29: .woop textarea's 14px came
+   after the phone rule, so typing a WOOP zoomed the page on the iPhone; Settings' times and Off work too) */
+@media (max-width: 800px) {
+  .woop textarea, .win-link, .settings input, .settings input[type=time], .settings .set-ow input, .settings select, #pc-to, .rf textarea { font-size: 16px; }
+}
