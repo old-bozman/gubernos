@@ -141,7 +141,7 @@ async function load() {
   syncWidgetCounts();
   syncHealth();
   document.body.classList.toggle('no-voice', S.data.voice === false); // voice not installed on the Mac: hide the mic
-  if (S.view === 'logbook') S.logbook = await api('GET', '/api/logbook');
+  if (S.view === 'logbook') { S.logbook = await api('GET', '/api/logbook'); S.closedProjects = undefined; }
   if (['day', 'reflect'].includes(S.view) && S.day?.date && !S.day.loading) loadDay(S.day.date); // the day file may have changed elsewhere
   render();
   maybeBrief();
@@ -482,6 +482,7 @@ const HD_ICON = {
   process: '<path d="M3.5 13.5l2.6-7.2A2 2 0 0 1 8 5h8a2 2 0 0 1 1.9 1.3l2.6 7.2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/><path d="M9.3 9.6l1.9 1.9 3.6-3.7"/>',
   edit: '<path d="M4.5 19.5l1-4L15.8 5.2a2 2 0 0 1 2.9 0l.1.1a2 2 0 0 1 0 2.9L8.5 18.5z"/><path d="M13.8 7.2l3 3"/>',
   complete: '<circle cx="12" cy="12" r="8.5"/><path d="M8.2 12.3l2.5 2.5 5-5.3"/>',
+  drop: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
   vfocus: '<path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"/><path d="M8.5 12h7"/>', // the Focus view: one thing in the frame
   group: '<rect x="4" y="4.5" width="16" height="5" rx="1.5"/><rect x="4" y="14.5" width="16" height="5" rx="1.5"/><path d="M7 12h10" opacity=".5"/>',
 };
@@ -617,7 +618,7 @@ function renderMain() {
   let head;
   if (S.view === 'project') {
     const p = proj(S.arg);
-    head = `<h1>${esc(p?.title || S.arg)}</h1><span class="sub"><span class="dot cat-${p?.category || 'none'}"></span> ${esc(p?.category || '')}${p?.goal ? ` · goal: ${esc((S.data.goals || []).find((g) => g.slug === p.goal)?.title || p.goal)}` : ''}${p?.due ? ` · due ${dateLabel(p.due)[0]}` : ''}
+    head = `<h1 class="proj-h1">${p ? `<button class="check proj-check" data-act="project-done" data-slug="${esc(S.arg)}" title="Complete the project" aria-label="Complete the project"></button>` : ''}${esc(p?.title || S.arg)}</h1><span class="sub"><span class="dot cat-${p?.category || 'none'}"></span> ${esc(p?.category || '')}${p?.goal ? ` · goal: ${esc((S.data.goals || []).find((g) => g.slug === p.goal)?.title || p.goal)}` : ''}${p?.due ? ` · due ${dateLabel(p.due)[0]}` : ''}
       ${ME().obsidian ? ` · <a href="${obsidianPath(p?.file)}">open in Obsidian</a>` : ''}</span>
       ${p?.outcome ? `<div class="proj-outcome"><span>Outcome</span>${inline(p.outcome.replace(/\s*\n+\s*/g, ' '))}</div>` : ''}`;
   } else {
@@ -629,7 +630,7 @@ function renderMain() {
   // put title+actions+menu on one row and give search its own full-width row (see .page-h in app.css).
   const acts = [
     S.view === 'today' ? '' : pomoLiveHtml(),
-    S.view === 'project' ? hdBtn('project-edit', 'edit', 'Edit project', `data-slug="${esc(S.arg)}"`) + hdBtn('project-done', 'complete', 'Complete project', `data-slug="${esc(S.arg)}"`) : '',
+    S.view === 'project' ? hdBtn('project-edit', 'edit', 'Edit project', `data-slug="${esc(S.arg)}"`) + hdBtn('project-delete', 'drop', 'Delete project', `data-slug="${esc(S.arg)}"`) : '',
     S.view === 'logbook' ? `<select id="done-proj" class="search done-proj"><option value="*">All projects</option><option value="" ${S.doneProject === '' ? 'selected' : ''}>No project</option>${S.data.projects.map((p) => `<option value="${p.slug}" ${S.doneProject === p.slug ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}</select>` : '',
     S.view === 'today' && S.pomoStats?.today ? `<span class="pomo-pill" title="Sprints today · ${S.pomoStats.week} this week">⚡ ${S.pomoStats.today}</span>` : '',
     S.view === 'today' ? (refreshPlanInfo(), planLink()) : '',
@@ -678,6 +679,7 @@ function renderMain() {
     html += '</div>';
   }
   if (S.view === 'project') html += `<button class="linkbtn show-done" data-act="toggle-done">${S.showDone ? 'Hide completed' : 'Show completed'}</button>`;
+  if (S.view === 'logbook') html += closedProjectsHtml();
   if (S.view === 'today') html += `</div><aside class="today-cal">${dayCalHtml()}</aside></div>`;
   html += '</div>';
   paintMain(html);
@@ -3717,7 +3719,13 @@ document.addEventListener('click', async (e) => {
     case 'chat-open': return S.chat?.open ? closeChat() : askHere();
     case 'project-new': return projectModal();
     case 'project-edit': return projectModal(proj(a.dataset.slug));
-    case 'project-done': return completeProject(a.dataset.slug);
+    case 'project-done': return closeProject(a.dataset.slug);
+    case 'project-delete': return closeProject(a.dataset.slug, true);
+    case 'project-reopen': {
+      await api('PATCH', `/api/projects/${encodeURIComponent(a.dataset.slug)}`, { status: 'active' });
+      S.closedProjects = undefined; await load();
+      return toast('Reopened', 'Open', () => { location.hash = `#/project/${a.dataset.slug}`; });
+    }
     case 'side-open': e.preventDefault(); return document.body.classList.add('side-open');
     case 'notif': return toggleNotifications();
     case 'notif-test': return api('POST', '/api/push/test').then((r) => toast(r.sent ? 'Test sent — check your notifications' : 'No device received it'));
@@ -5464,17 +5472,50 @@ function projectModal(p = null, prefill = {}) {
   $('#pm-title').focus();
 }
 
-async function completeProject(slug) {
-  const p = proj(slug);
-  const openCount = S.data.tasks.filter((t) => open(t) && t.project === slug).length;
-  await api('PATCH', `/api/projects/${encodeURIComponent(slug)}`, { status: 'done' });
-  location.hash = '#/today';
-  await load();
-  toast(`Completed “${p?.title || slug}”${openCount ? ` — ${openCount} open tasks keep their link` : ''}`, 'Undo', async () => {
-    await api('PATCH', `/api/projects/${encodeURIComponent(slug)}`, { status: 'active' });
+// Completed → closed projects (80_archive/projects/), with Reopen; loaded once per visit
+function closedProjectsHtml() {
+  if (S.closedProjects === undefined) { S.closedProjects = null; api('GET', '/api/projects/closed').then((x) => { S.closedProjects = x; if (S.view === 'logbook') renderMain(); }).catch(() => {}); }
+  const xs = (S.closedProjects || []).slice(0, 30);
+  if (!xs.length) return '';
+  return `<div class="section closed-projects"><div class="section-h">Closed projects <span class="count">${S.closedProjects.length}</span></div>
+    ${xs.map((p) => `<div class="cp-row"><span class="dot cat-${p.category || 'none'}"></span><span class="cp-t ${p.dropped ? 'dropped' : ''}">${esc(p.title)}</span>
+      <span class="muted">${p.dropped ? 'deleted' : 'done'}${p.completed ? ` · ${esc(dateLabel(iso(new Date(p.completed)))[0])}` : ''}</span>
+      <button class="linkbtn" data-act="project-reopen" data-slug="${esc(p.slug)}">Reopen</button></div>`).join('')}</div>`;
+}
+
+// Close a project (the checkbox before its title) or delete it (top menu): done, or done + dropped, into the archive.
+// Open tasks first: the ideal close has none; otherwise the owner says what happens to them (2026-11-29 Alex).
+async function closeProject(slug, drop = false) {
+  const p = proj(slug), title = p?.title || slug;
+  const left = S.data.tasks.filter((t) => open(t) && t.project === slug);
+  const run = async (body) => {
+    closeModal();
+    try { await api('POST', `/api/projects/${encodeURIComponent(slug)}/close`, { drop, ...body }); } catch (e) { return toast(e.message); }
+    location.hash = '#/today';
     await load();
-    location.hash = `#/project/${slug}`;
-  }, GRACE_MS);
+    const what = body.tasks === 'complete' ? ` · ${left.length} task${left.length === 1 ? '' : 's'} ${drop ? 'dropped' : 'done'}` : body.tasks === 'move' ? ` · ${left.length} moved to “${proj(body.to)?.title || body.to}”` : body.tasks === 'keep' ? ` · ${left.length} kept without a project` : '';
+    toast(`${drop ? 'Deleted' : 'Completed'} “${title.slice(0, 40)}”${what}`, 'Undo', async () => {
+      await api('PATCH', `/api/projects/${encodeURIComponent(slug)}`, { status: 'active' });
+      await load();
+      location.hash = `#/project/${slug}`;
+    }, GRACE_MS);
+  };
+  if (!left.length) return run({});
+  const others = S.data.projects.filter((x) => x.slug !== slug && x.status !== 'done').sort((a, b) => a.title.localeCompare(b.title));
+  $('#modal').innerHTML = `<div class="overlay" data-act="qa-close"><div class="qa pm pc">
+    <div class="bd-h">${drop ? 'Delete' : 'Complete'} “${esc(title)}”</div>
+    <p class="muted">${left.length} open task${left.length === 1 ? '' : 's'} in it: ${left.slice(0, 3).map((t) => `“${esc(t.title.slice(0, 40))}”`).join(', ')}${left.length > 3 ? ` and ${left.length - 3} more` : ''}. What happens to ${left.length === 1 ? 'it' : 'them'}?</p>
+    <div class="pc-acts">
+      <button class="btn primary" data-pc="complete">${drop ? 'Drop' : 'Complete'} ${left.length === 1 ? 'it' : `all ${left.length}`}</button>
+      ${others.length ? `<span class="pc-move"><select id="pc-to"><option value="">Move to…</option>${others.map((x) => `<option value="${esc(x.slug)}">${esc(x.title)}</option>`).join('')}</select><button class="btn" data-pc="move">Move</button></span>` : ''}
+      <button class="btn" data-pc="keep">Keep, without a project</button>
+    </div>
+    <div class="foot"><span class="sp"></span><button class="btn ghost" data-act="qa-close">Cancel</button></div></div></div>`;
+  $$('[data-pc]').forEach((b) => { b.onclick = () => {
+    const k = b.dataset.pc;
+    if (k === 'move') { const to = $('#pc-to').value; if (!to) return $('#pc-to').focus(); return run({ tasks: 'move', to }); }
+    run({ tasks: k });
+  }; });
 }
 
 // ---------- shared mic resources ----------
