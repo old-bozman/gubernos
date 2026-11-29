@@ -17,7 +17,7 @@ test('a choice becomes a decision; the task its next step, or dropped with a lin
     task('20261129-100001-school', 'Which school for Misha: A or B?');
     const V = await import('../lib/vault.js');
     const M = await import('../lib/model.js');
-    const { convert } = await import('../lib/decision-check.js');
+    const { convert } = await import('../lib/intake.js');
 
     const slug = convert(V.getTask('20261129-100000-uwv'), { decision: true, question: 'Apply for WW now: go or no?', slug: 'apply-for-ww',
       options: [{ label: 'Go', text: 'file a late application' }, { label: 'No', text: 'skip it' }], missing: 'the verzekeringsbericht', next_action: 'Download the verzekeringsbericht' });
@@ -40,3 +40,4 @@ test('a choice becomes a decision; the task its next step, or dropped with a lin
     assert.match(fs.readFileSync(path.join(d, '80_archive', '20261129-100001-school.md'), 'utf8'), /dropped: true[\s\S]*moved to the decision \[\[apply-for-ww-2\]\]/);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+

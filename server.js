@@ -28,7 +28,7 @@ import * as Timers from './lib/timers.js';
 import { ask } from './lib/chat.js';
 import * as Brief from './lib/brief.js';
 import * as Triage from './lib/triage.js';
-import * as DecisionCheck from './lib/decision-check.js';
+import * as Intake from './lib/intake.js';
 import * as WeeklyReport from './lib/weekly-report.js';
 import * as Backup from './lib/backup.js';
 import * as Onboarding from './lib/onboarding.js';
@@ -104,8 +104,8 @@ if (process.env.GUBERNOS_TRIAGE !== '0') {
   const triageSoon = (ms = 3000) => { clearTimeout(triageTimer); triageTimer = setTimeout(() => Triage.sweep().then((n) => { if (n) changed(true); }).catch((e) => console.error('[triage]', e.message)), ms); };
   try { fs.watch(V.DIRS.inbox, () => triageSoon()); } catch { /* no inbox yet: the minute sweep */ }
   setInterval(() => triageSoon(0), 60 * 1000);
-  // a task that is a choice becomes a decision (lib/decision-check.js): new and renamed tasks, every minute
-  setInterval(() => DecisionCheck.sweep().then((d) => { if (d.length) changed(true); }).catch((e) => console.error('[decision-check]', e.message)), 60 * 1000);
+  // task intake (lib/intake.js): new and renamed tasks get their empty details filled, a choice becomes a decision
+  setInterval(() => Intake.sweep().then((d) => { if (d.length) changed(true); }).catch((e) => console.error('[intake]', e.message)), 60 * 1000);
   triageSoon(10000);
 }
 function res0(fn) { try { fn(); } catch (e) { console.error(e); } }
