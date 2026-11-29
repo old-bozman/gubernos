@@ -24,6 +24,8 @@ test('a tap on Save reflection under the faded tab bar reaches the button', { ti
     })()`);
     assert.ok(hit.overlaps, 'the button should sit under the More tab for this check');
     assert.ok(hit.save, 'the tap went to the faded tab bar');
+    // 2026-11-29: the floating mic dock sat right under Save reflection; on this screen every answer has its own mic
+    assert.equal(await page.eval('getComputedStyle(document.querySelector("#dock")).display'), 'none', 'the dock is off on Daily reflection');
     assert.deepEqual(page.errors, []);
   } finally { await page.close(); await s.stop(); }
 });
