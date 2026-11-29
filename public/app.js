@@ -144,7 +144,7 @@ async function load() {
   if (S.view === 'logbook') { S.logbook = await api('GET', '/api/logbook'); S.closedProjects = undefined; }
   if (['day', 'reflect'].includes(S.view) && S.day?.date && !S.day.loading) loadDay(S.day.date); // the day file may have changed elsewhere
   render();
-  maybeBrief();
+  maybeBrief().then(() => { if (!S.chat?.open || S.chat.key !== 'brief') maybeWeeklyReport(); });
 }
 
 // ---------- dates ----------
@@ -4156,6 +4156,7 @@ function shortcutsHelp() {
 function route() {
   let [, view = 'today', arg = null] = location.hash.split('/');
   if (view === 'protocol') view = 'day'; // #/protocol = the Protocol screen (its view key is still 'day')
+  if (view === 'report') { history.replaceState(null, '', '#/today'); S.view = 'today'; S.arg = null; render(); return setTimeout(() => maybeWeeklyReport(false, true), 60); }
   if (view === 'add') { // #/add (the iPhone app's widget / gubernos://add): quick add on Today
     history.replaceState(null, '', '#/today');
     S.view = 'today'; S.arg = null; S.openId = null;
@@ -4286,6 +4287,7 @@ function settingsHtml() {
     <div class="set-row"><div class="set-l">Colours<small>all your devices</small></div><span class="pal-pick">${PALETTES.map(([name, bg, hub], i) => `<button data-act="set-palette" data-val="${i}" class="pal-sw ${(st.palette || 0) === i ? 'on' : ''}" style="--tile-bg:${bg};--tile-fg:#fff;--tile-hub:${hub}" title="${name}" aria-label="Colours: ${name}">${LOGO}<span>${name}</span></button>`).join('')}</span></div>
     <div class="set-row"><div class="set-l">Time format<small>how times show everywhere in the app</small></div><span data-noclock>${seg('set-clock', st.clock === '12h' ? '12h' : '24h', [['24h', '24h · 16:30'], ['12h', 'am / pm · 4:30pm']])}</span></div>
     <div class="set-row"><div class="set-l">Week starts on<small>this week’s wins, the weekly review, habits this week, sprints this week</small></div>${seg('set-week-start', st.weekStart === 'sunday' ? 'sunday' : 'monday', [['sunday', 'Sunday'], ['monday', 'Monday']])}</div>
+    <div class="set-row"><div class="set-l">Weekly report<small>on the first day of the week: last week’s habits and tasks in the chat, and as a page to keep</small></div>${seg('set-weekly-report', st.weeklyReport === false ? 'off' : 'on', [['on', 'On'], ['off', 'Off']])}</div>
     <div class="set-row"><div class="set-l">Focus sprint<small>its length by default; the Focus screen changes it for one sprint · break: a fifth, at least 5 min</small></div><span class="set-btns">${seg('set-sprint', [15, 25, 30, 50, 60].includes(st.sprintMinutes || 25) ? st.sprintMinutes || 25 : 'x', [...[15, 25, 30, 50, 60].map((m) => [m, `${m}`]), ['x', [15, 25, 30, 50, 60].includes(st.sprintMinutes || 25) ? 'Other' : `${st.sprintMinutes} min`]])}</span></div>
     <div class="set-row"><div class="set-l">Import tasks<small>from Apple Reminders, Things, Todoist, or any app’s export — you see what comes in before it’s added</small></div><button class="btn" data-act="set-import">Import…</button></div>
     ${g('Your day')}
@@ -4720,6 +4722,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.act === 'set-mf-check') { S.macFocus = null; return renderMain(); }
   if (b.dataset.act === 'set-clock') return saveSetting({ clock: v }).then(() => { clockTimes(document.body); render(); });
   if (b.dataset.act === 'set-week-start') return saveSetting({ weekStart: v }).then(() => load());
+  if (b.dataset.act === 'set-weekly-report') return saveSetting({ weeklyReport: v === 'on' }).then(() => load());
   if (b.dataset.act === 'set-ow-add') {
     if (S.offWork?.now && !$('#ow-from')?.value) return toast('Pick its first day'); // else it would replace this one
     const from = $('#ow-from')?.value || iso(new Date()), to = $('#ow-to')?.value || null;
@@ -5995,6 +5998,29 @@ async function showBrief() {
   if (msg.actions) S.chat.context.brief = `${msg.text}\n\nButtons under it: ${msg.actions.map((a) => (a.type === 'run' ? `▶ Do it: ${a.text}` : a.type === 'create_task' ? `+ Task: ${a.text}` : 'Plan the day')).join('; ')}`; // what the follow-up talks about
   renderChat();
   S.briefShown = !!msg.actions; briefSeen();
+  maybeWeeklyReport(true);
+}
+// The weekly report (lib/weekly-report.js): on the first day(s) of the week, last week in the chat, once (any device).
+// After the morning brief it is the next message; otherwise the chat opens with it.
+async function maybeWeeklyReport(afterBrief = false, force = false) {
+  const d = S.data;
+  if (window.gubernosLocal || !d || S.view === 'onboard' || (!force && S.reportAsked === d.today)) return;
+  S.reportAsked = d.today;
+  let st;
+  try { st = await api('GET', '/api/weekly-report/status', undefined, 10000); } catch { S.reportAsked = null; return; }
+  if (!force && (!st.due || st.seen)) return;
+  if (!afterBrief && S.chat?.open && S.chat.msgs.length) return; // mid-conversation: not over it
+  if (!afterBrief || S.chat?.key !== 'brief') {
+    S.chat = { key: 'weekly-report', context: { view: 'today' }, label: 'Your week', session: null, msgs: [], busy: true, deep: S.chat?.deep || false, open: true };
+    fitChat(); document.body.classList.add('chat-on');
+  }
+  renderChat();
+  let msg;
+  try { const r = await api('POST', '/api/weekly-report/open', { seen: !document.hidden }, 60000); msg = { role: 'ai', text: r.text, actions: r.actions }; } catch (e) { msg = { role: 'ai', text: `_Couldn't make the weekly report: ${e.message || 'error'}_` }; }
+  if (!S.chat) return;
+  S.chat.msgs.push(msg); S.chat.busy = false;
+  S.chat.context.report = msg.text; // what a follow-up question talks about
+  renderChat();
 }
 function briefSeen() { // the brief is on a screen someone looks at: other devices don't open it again
   if (!S.briefShown || document.hidden || S.chat?.key !== 'brief' || !S.chat.open) return;
@@ -6007,6 +6033,7 @@ function chatGeneral() { // drop the task/project context → a general conversa
   renderChat();
 }
 function actionLabel(a) {
+  if (a.type === 'weekly_report') return '⬇ The whole report (page)';
   const d = a.date ? dateLabel(a.date)[0] : '';
   return { add_subtasks: `+ ${a.items.length} step${a.items.length === 1 ? '' : 's'}`, set_due: `◷ Due → ${d}`, set_deadline: `⚑ Deadline → ${d}`,
     create_task: `+ Task: ${(a.text || '').slice(0, 40)}${d ? ` · ${d}` : ''}`, add_note: '✎ Add as note',
@@ -6108,6 +6135,7 @@ async function runAgentAction(a, replyText = '') {
   const t = a.taskId && taskById(a.taskId);
   const need = () => { if (!t) throw new Error('task not found'); };
   if (a.type === 'plan_day') { closeChat(); location.hash = '#/plan'; return; }
+  if (a.type === 'weekly_report') { window.open(`/weekly-report.html?week=${encodeURIComponent(a.week || '')}`, '_blank'); return; }
   try {
     if (a.type === 'add_subtasks') { need(); await patch(t.id, { addSubtasks: a.items }); toast(`Added ${a.items.length} steps`); }
     if (a.type === 'set_due' || a.type === 'set_deadline') {

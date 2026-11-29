@@ -29,6 +29,7 @@ import { ask } from './lib/chat.js';
 import * as Brief from './lib/brief.js';
 import * as Triage from './lib/triage.js';
 import * as DecisionCheck from './lib/decision-check.js';
+import * as WeeklyReport from './lib/weekly-report.js';
 import * as Backup from './lib/backup.js';
 import * as Onboarding from './lib/onboarding.js';
 import * as Import from './lib/import.js';
@@ -242,6 +243,10 @@ route('POST', '/api/search/semantic', (_, __, b) => semanticSearch(String(b.q ||
 route('POST', '/api/chat', (_, __, b) => ask(b));
 // the morning brief (lib/brief.js): status on each open, the brief itself (built now if the Mac slept through the morning)
 route('GET', '/api/brief/status', () => Brief.status());
+// the weekly report (lib/weekly-report.js): last week in the chat on the first day of the week, and as a page
+route('GET', '/api/weekly-report/status', () => WeeklyReport.status());
+route('POST', '/api/weekly-report/open', (_, __, b) => WeeklyReport.open({ seen: b.seen !== false }));
+route('POST', '/api/weekly-report/seen', () => WeeklyReport.seen());
 route('POST', '/api/brief/open', (_, __, b) => Brief.open({ seen: b.seen !== false }));
 route('POST', '/api/brief/used', (_, __, b) => Brief.used(b));
 route('POST', '/api/brief/seen', () => Brief.seen());
@@ -366,6 +371,13 @@ const server = http.createServer(async (req, res) => {
       // back to the app by itself (the sign-in opened in the app's own tab)
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
         .end('<meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="2;url=/#/settings"><body style="font:16px system-ui;padding:40px">✓ Google connected. <a href="/#/settings">Back to Gubernos</a></body>');
+      return;
+    }
+    if (url.pathname === '/weekly-report.html') { // the whole weekly report as one page; ?download=1 saves it
+      const week = url.searchParams.get('week') || '';
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8',
+        ...(url.searchParams.get('download') ? { 'Content-Disposition': `attachment; filename="gubernos-week-${/^\d{4}-\d{2}-\d{2}$/.test(week) ? week : 'report'}.html"` } : {}) })
+        .end(WeeklyReport.page(week));
       return;
     }
     const rs = url.pathname.match(/^\/api\/runs\/([^/]+)\/stream$/);
