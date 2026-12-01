@@ -62,7 +62,7 @@ which covers steps 2–3 here (name, folder, model sign-in, keep awake) and then
 finish there; offer the extras of step 4 afterwards, from inside Ubuntu (`wsl -d Ubuntu`, then `cd ~/.gubernos/app`). To run this
 whole file instead, the agent has to run inside Ubuntu: install its CLI there (the table above) and start over in `~/.gubernos/app`.
 
-The iPhone app comes from TestFlight; step 3b walks them through it. Android installs it from Chrome.
+The iPhone app comes from the App Store (free); step 3b walks them through it. Android installs it from Chrome.
 
 ### 1. Check the computer
 
@@ -102,7 +102,7 @@ Then tell them:
 **Android:** in the app: Settings → Your Mac → iPhone and other devices → **Android or a browser** (it gets this computer its address, see point 2 below, with the same quick check over the app), then **Show code**. They point the phone's camera at the code marked **Android**, open it in **Chrome**, then Chrome menu ⋮ → **Install app**, and in Gubernos on the phone: Settings → This device → Notifications On.
 
 **iPhone:** lead them through it; don't stop at a link. Open the guide on the Mac: `open "http://127.0.0.1:<port>/#/phone"` — it shows both codes and turns to ✓ when the phone has connected.
-1. **The app**: they scan code 1 with the iPhone's Camera (TestFlight from the App Store if asked, then Accept → Install) and open Gubernos once (allow notifications).
+1. **The app**: they scan code 1 with the iPhone's Camera (it opens Gubernos in the App Store → Get) and open Gubernos once (allow notifications).
 2. **An address for this computer.** Say what happens, then let them press **Set up the address** on the guide's step 2 themselves; don't run it from the Terminal. The app downloads Cloudflare's `cloudflared` (checks it is signed by Cloudflare Inc.) into `~/.gubernos/bin`, gets this computer an `https://m-….gubernos.dev` address from relay.gubernos.app and keeps the tunnel running in the background. Before the address is made, one quick check appears right over the app (Cloudflare Turnstile; anyone could ask for addresses otherwise); for most people it passes by itself, some tick a box. Nothing to install by hand, no password, no account, no browser tab. Only paired devices get in (lib/pair.js; repeated wrong codes are turned away). Say plainly: the traffic goes through Cloudflare, on the developer's account, and HTTPS ends there (Cloudflare could see it). We don't store it; Cloudflare may keep request data, such as IP addresses and page addresses, under its own policy. (`scripts/setup.sh phone` does the same from the Terminal: it prints the check's link and waits for it, for when the app can't be opened.) Someone who wants HTTPS to end on this Mac: `scripts/setup.sh phone --tailscale` (Tailscale Funnel: its installer, their Mac password, a Tailscale account; the script waits for each step), or `--private` to keep the Mac off the internet (Tailscale on the iPhone too, same account, VPN On Demand on).
 4. **Connect**: the guide's code 2 appears; they scan it with the Camera → Open in Gubernos. Wait for ✓ on the guide (or `curl -s 127.0.0.1:<port>/api/pair` shows `seenAt`), then ask them to check that the phone shows their tasks.
 5. Tell them: the computer has to be awake for agents, chat and voice on the phone (if they didn't choose `--awake`: Settings → Your Mac → iPhone and other devices → Keep this computer awake on power, or `scripts/setup.sh awake on`).

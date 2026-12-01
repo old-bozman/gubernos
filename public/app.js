@@ -191,7 +191,7 @@ const VIEWS = {
   more: { title: 'More', icon: '…' }, // the phone's fifth tab: pinned, projects, goals, the other screens
   how: { title: 'How it works', icon: '?' },
   onboard: { title: 'Set up your system', icon: '✦' }, // the first interview (lib/onboarding.js); first run lands here
-  phone: { title: 'Connect your iPhone', icon: '▯' }, // on the Mac: the app from TestFlight, then the pairing code (SETUP.md; Settings → Your Mac) // the personal OS explained (public/concept.js); More and Settings → About
+  phone: { title: 'Connect your iPhone', icon: '▯' }, // on the Mac: the app from the App Store, then the pairing code (SETUP.md; Settings → Your Mac) // the personal OS explained (public/concept.js); More and Settings → About
   reflect: { title: 'Daily reflection', icon: '☾' },
   weekly: { title: 'Weekly review', icon: '↻', key: '8' },
   settings: { title: 'Settings', icon: '⚙', key: '9' },
@@ -4347,9 +4347,11 @@ function nativeSettingsHtml() {
   if (!S.native) { if (S.native !== false) { S.native = false; h.postMessage({ op: 'native' }).then((n) => { S.native = n; if (S.view === 'settings') renderMain(); }).catch(() => {}); } return ''; }
   const n = S.native;
   const sw = (key, label, hint) => `<div class="set-row"><div class="set-l">${label}<small>${hint}</small></div><span class="seg">${[['off', 'Off'], ['on', 'On']].map(([v, l]) => `<button data-act="set-native" data-key="${key}" data-val="${v}" class="${(n[key] ? 'on' : 'off') === v ? 'on' : ''}">${l}</button>`).join('')}</span></div>`;
-  const where = n.mac ? `${esc(n.mac.replace(/^https?:\/\//, ''))}${n.paired ? ' · paired ✓' : ''}` : 'no Mac yet';
-  return `${sheet('Mac', `${where} · without the Mac: ${n.folder ? `the folder ${esc(n.folder)}` : 'a copy of your files'}`)}
-    ${'claudeKey' in n ? sheet('AI API key', n.claudeKey ? `set ✓ (${KEY_CO[n.keyVendor] || 'Anthropic'}) · the chat, ✦ steps, inbox triage and voice work when the Mac is away${n.keyVendor === 'gemini' ? ', on Google’s free quota' : ', paid per use on that account'}` : 'not set · with a free Google Gemini key, or your own Anthropic or OpenAI key, the chat, ✦ steps, inbox triage and voice work when the Mac is away') : ''}
+  const where = n.mac ? `${esc(n.mac.replace(/^https?:\/\//, ''))}${n.paired ? ' · paired ✓' : ''}` : '';
+  // no Mac: the app runs on this iPhone alone — a way of working, not a missing Mac
+  return `${n.mac ? sheet('Mac', `${where} · without the Mac: ${n.folder ? `the folder ${esc(n.folder)}` : 'a copy of your files'}`)
+    : sheet('Runs on this iPhone', `your files in iCloud Drive${n.folder ? ` (${esc(n.folder)})` : ''}. Add a computer as the server for agents, your calendar in Plan the day and the morning brief`)}
+    ${'claudeKey' in n ? sheet('AI API key', n.claudeKey ? `set ✓ (${KEY_CO[n.keyVendor] || 'Anthropic'}) · the chat, ✦ steps, inbox triage and voice ${n.mac ? 'work when the Mac is away' : 'work on this phone'}${n.keyVendor === 'gemini' ? ', on Google’s free quota' : ', paid per use on that account'}` : `not set · with a free Google Gemini key, or your own Anthropic or OpenAI key, the chat, ✦ steps, inbox triage and voice ${n.mac ? 'work when the Mac is away' : 'work on this phone'}`) : ''}
     ${sw('reminders', 'Reminders', 'ring from the phone itself, even without the Mac or network')}
     ${sw('checkins', 'Morning plan &amp; evening check-in', 'the digest, the evening check-in, the reflection and your protocols, from the phone')}
     ${sw('agents', 'Agent finished or blocked', 'when iOS lets the app look at the Mac in the background: minutes to hours later, not instantly')}
@@ -4390,9 +4392,9 @@ function devicesHtml() {
   const p = S.pair;
   if (!p) { if (p !== false) { S.pair = false; api('GET', '/api/pair').then((x) => { S.pair = x; if (S.view === 'settings') renderMain(); }).catch(() => {}); } return ''; }
   const connect = '<a class="btn" href="#/phone">Connect your iPhone</a>';
-  // no address yet: Android or another browser gets one here, without the iPhone's TestFlight step; the code then opens by itself
+  // no address yet: Android or another browser gets one here, without the iPhone's App Store step; the code then opens by itself
   const other = p.local ? `<button class="btn" data-act="set-pair-other" ${S.phoneSetup ? 'disabled' : ''}>${S.phoneSetup ? 'Setting up…' : 'Android or a browser'}</button>` : '';
-  if (!p.publicUrl) return `<div class="set-row"><div class="set-l">iPhone and other devices<small>iPhone: the app from TestFlight, then a code to scan. Android, an iPad or another computer: a link opened once in its browser. ${S.phoneSetup ? 'Getting an https address for this Mac, about a minute…' : 'Both reach this Mac through an https address from Cloudflare, under our account: the traffic passes through it, we don’t store it.'}</small></div><span class="set-btns">${connect}${other}</span></div>`;
+  if (!p.publicUrl) return `<div class="set-row"><div class="set-l">iPhone and other devices<small>iPhone: the app from the App Store, then a code to scan. Android, an iPad or another computer: a link opened once in its browser. ${S.phoneSetup ? 'Getting an https address for this Mac, about a minute…' : 'Both reach this Mac through an https address from Cloudflare, under our account: the traffic passes through it, we don’t store it.'}</small></div><span class="set-btns">${connect}${other}</span></div>`;
   const seg = (act, cur, opts, dis) => `<span class="seg">${opts.map(([v, l]) => `<button data-act="${act}" data-val="${v}" class="${String(cur) === String(v) ? 'on' : ''}"${dis ? ' disabled' : ''}>${l}</button>`).join('')}</span>`;
   // two codes: the iPhone's opens the app (gubernos://), Android's is the plain link, which its camera opens in Chrome
   const code = S.pairShow ? `<div class="pair-box"><figure class="pair-qr" data-for="iphone">${pairQr()}<figcaption>iPhone</figcaption></figure>
@@ -4506,9 +4508,9 @@ function signInHelp(l) {
 document.addEventListener('input', (e) => { if (e.target.id === 'ob-code') S.obCode = e.target.value; });
 // a long answer survives the page redrawing itself while the agent or anything else writes to the vault
 document.addEventListener('input', (e) => { if (e.target.id === 'ob-msg') S.onboardDraft = e.target.value; });
-// #/phone, on the Mac: get the iPhone app (TestFlight), connect it (the pairing code), ✓ when it has reached the Mac.
+// #/phone, on the Mac: get the iPhone app (App Store), connect it (the pairing code), ✓ when it has reached the Mac.
 // The setup agent opens it (SETUP.md → iPhone); Settings → Your Mac → iPhone and other devices → Connect your iPhone.
-const TESTFLIGHT = 'https://testflight.apple.com/join/rBUGmgJG';
+const APP_STORE = 'https://apps.apple.com/app/gubernos/id6825759260';
 function phoneHtml() {
   const p = S.pair;
   if (!p) { if (p !== false) { S.pair = false; api('GET', '/api/pair').then((x) => { S.pair = x; if (S.view === 'phone') renderMain(); }).catch(() => {}); } return ''; }
@@ -4519,9 +4521,9 @@ function phoneHtml() {
   return `<div class="phone-setup">
     <p class="ph-lead">Your system on the phone: Today, habits, reminders, voice, the Watch. Two codes, each scanned with the iPhone’s Camera.</p>
     <ol class="ph-steps">
-      <li><h3>Get the app</h3><div class="ph-row"><div class="pair-qr">${qrSvg(TESTFLIGHT)}</div>
-        <div class="ph-text"><p>Point the iPhone’s Camera at the code and open the link. If it asks, install <b>TestFlight</b> from the App Store first, then come back to the link: <b>Accept</b> → <b>Install</b>.</p>
-        <p class="muted">Or open it on the iPhone: <span class="ph-sel">${TESTFLIGHT}</span></p></div></div></li>
+      <li><h3>Get the app</h3><div class="ph-row"><div class="pair-qr">${qrSvg(APP_STORE)}</div>
+        <div class="ph-text"><p>Point the iPhone’s Camera at the code and open the link: Gubernos in the App Store → <b>Get</b>. Free.</p>
+        <p class="muted">Or open it on the iPhone: <span class="ph-sel">${APP_STORE}</span></p></div></div></li>
       <li><h3>Connect it to this Mac</h3>${p.publicUrl ? `<div class="ph-row"><div class="pair-qr">${qrSvg(p.appLink)}</div>
         <div class="ph-text"><p>Open ${esc(APP_NAME)} on the iPhone once and allow notifications. Then point the Camera at this code → <b>Open in ${esc(APP_NAME)}</b>.</p>
         <p class="muted">The phone reaches this Mac at ${esc(host)}, from anywhere, as long as the Mac is awake. Only devices with this code get in.</p></div></div>`

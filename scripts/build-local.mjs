@@ -75,7 +75,7 @@ window.gubernosMockBridge = { call: async (m) => {
   if (m.op === 'load') { const b = await (await fetch('/vault.json')).json(); b.data = JSON.parse(localStorage.getItem('gubernos-data') || '{}'); return b; }
   // the shell's Claude API call: the page that serves this bundle answers it (a test stands in for the API there)
   if (m.op === 'claude' || m.op === 'openai' || m.op === 'gemini') { const r = await fetch('/' + m.op, { method: 'POST', body: m.body }); const t = await r.text(); if (!r.ok) throw new Error(t || m.op + ' failed'); return t; }
-  if (m.op === 'native') { const v = localStorage.getItem('gubernos-mock-vendor') || 'anthropic'; return v === 'none' ? { claudeKey: false, keyVendor: '' } : { claudeKey: true, keyVendor: v }; } // which key a test's phone has
+  if (m.op === 'native') { const v = localStorage.getItem('gubernos-mock-vendor') || 'anthropic'; const mac = localStorage.getItem('gubernos-mock-mac') || ''; return v === 'none' ? { mac, claudeKey: false, keyVendor: '' } : { mac, claudeKey: true, keyVendor: v }; } // which key and Mac a test's phone has
   window.gubernosWrites.push(m);
   if (m.op === 'write' && m.path.startsWith('/data/')) { const d = JSON.parse(localStorage.getItem('gubernos-data') || '{}'); d[m.path.slice(6)] = m.text; localStorage.setItem('gubernos-data', JSON.stringify(d)); }
   return { ok: true };

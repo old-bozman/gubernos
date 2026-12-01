@@ -19,6 +19,8 @@ export async function startServer(extraEnv = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gubernos-t-'));
   const vault = kitVault(path.join(dir, 'vault'));
   for (const d of ['data', 'config']) fs.mkdirSync(path.join(dir, d));
+  // the weekly report opens the chat on the first two days of a week: off, so a page looks the same any day (weekly-report.test.js turns it on)
+  fs.writeFileSync(path.join(dir, 'data', 'settings.json'), JSON.stringify({ weeklyReport: false }));
   const port = await freePort(), proxy = await freePort();
   const env = { ...process.env, GUBERNOS_VAULT: vault, GUBERNOS_DATA_DIR: path.join(dir, 'data'), GUBERNOS_CONFIG_DIR: path.join(dir, 'config'),
     GUBERNOS_PAIR_FILE: path.join(dir, 'data', 'pair.json'), GUBERNOS_BACKUP_DIR: path.join(dir, 'backups'), GUBERNOS_NO_NOTIFY: '1', GUBERNOS_MAC_FOCUS: '0',

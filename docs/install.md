@@ -50,7 +50,7 @@ On the Mac the app is at http://127.0.0.1:4747 (Safari → File → Add to Dock 
 
 ## 2. iPhone (5 minutes)
 
-Install **TestFlight** from the App Store, open [testflight.apple.com/join/rBUGmgJG](https://testflight.apple.com/join/rBUGmgJG) on the iPhone and tap **Accept** → **Install**. Then connect it to the Mac. Your agent does this with you if you said you have an iPhone; you can also do it later: Gubernos on the Mac → ☰ → **Settings** → **Your Mac** → **iPhone and other devices** → **Connect your iPhone**. That screen shows two codes and a ✓ when the phone is in.
+Get **[Gubernos from the App Store](https://apps.apple.com/app/gubernos/id6825759260)** (free). Then connect it to the Mac. Your agent does this with you if you said you have an iPhone; you can also do it later: Gubernos on the Mac → ☰ → **Settings** → **Your Mac** → **iPhone and other devices** → **Connect your iPhone**. That screen shows two codes and a ✓ when the phone is in.
 
 1. In the app on the Mac: Settings → Your Mac → iPhone and other devices → **Connect your iPhone** → **Set up the address** (or tell your agent **"connect my phone"**: it opens that screen). One quick check by Cloudflare appears over the app, and for most people it passes by itself. Your Mac gets an address like `https://m-3f2a….gubernos.dev` the phone reaches from anywhere: Cloudflare's small `cloudflared` program runs in the background on the Mac. Nothing to sign in to, nothing on the phone. The traffic passes through Cloudflare, on the developer's account, and HTTPS ends there, so Cloudflare could see it. We don't store it; Cloudflare may keep request data, such as IP addresses and page addresses, under its own policy.
 2. Point the **iPhone camera** at the code on the Connect your iPhone screen → Open in Gubernos. The app remembers the Mac and connects: agents, chat and the calendar appear.
@@ -111,7 +111,6 @@ The setup page offers it, ticked by default, and it can be switched any time in 
 
 From any screen: menu ☰ → **Report bug / idea**, or by voice: "bug: …", "app idea: …". It goes to the app's developer, not public (no account needed): your text, the screen name, the device and errors. It's kept in the developer's private GitHub repository, and their AI coding agent (Claude) reads it to fix the problem. Screenshots (yours, and a snapshot of the screen) go along too, which helps the most; they show what's on the screen (tasks, notes, health numbers), so untick **Send screenshots** to send only the text. A voice report ("bug: …") opens the form first, so you see what goes out. The answer comes back to the report's task (Gubernos feedback): a question → **Reply**; done → **Works now** or **Still wrong**.
 
-In TestFlight you can also take a screenshot → Share Beta Feedback.
 
 ---
 

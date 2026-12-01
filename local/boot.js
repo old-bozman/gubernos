@@ -33,6 +33,12 @@ try { boot = await bridge.call({ op: 'load' }); } catch (e) {
 }
 clearTimeout(slow);
 if (!Object.keys(boot.vault || {}).length) { say(`No files found in the chosen folder${boot.pending ? ` yet — ${boot.pending} are still coming from iCloud` : ''}. Pick the folder with 10_tasks and 20_projects.<br><br><button class="btn" onclick="location.reload()">Retry</button> <button class="btn" onclick="window.webkit?.messageHandlers?.gubernos?.postMessage({op:'settings'})">Settings</button>`); throw new Error('no vault files'); }
+// the way the app runs: on this iPhone alone (no Mac set: a mode, nothing to announce), or with a Mac that is away now
+let info = {};
+try { info = (await bridge.call({ op: 'native' })) || {}; } catch { info = {}; }
+const alone = !info.mac && !boot.mirror;
+const NEEDS = alone ? 'This needs a computer as the server: Settings → This iPhone → Mac (gubernos.app)' : 'This needs the Mac, and it isn’t reachable right now';
+globalThis.gubernosAlone = alone;
 vfs.load('/vault', boot.vault || {});
 vfs.load('/data', boot.data || {});
 if (boot.config) vfs.load('/home/.config/gubernos', { 'config.json': JSON.stringify(boot.config) });
@@ -102,7 +108,7 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
 async function handle(method, url, body, { replay = false } = {}) {
   const u = new URL(url, location.href);
   const r = routes.find((x) => x.method === method && x.re.test(u.pathname));
-  if (!r) return json(503, { error: 'Offline on the phone — this needs the Mac' });
+  if (!r) return json(503, { error: NEEDS });
   const change = method !== 'GET';
   try {
     if (change && !replay) await refresh();
@@ -135,7 +141,7 @@ window.fetch = (input, init = {}) => {
   const url = typeof input === 'string' ? input : input.url;
   const path = new URL(url, location.href).pathname;
   if (!path.startsWith('/api/')) return realFetch(input, init);
-  if (typeof init.body !== 'string' && init.body != null) return Promise.resolve(json(503, { error: 'Offline on the phone — this needs the Mac' })); // audio, uploads
+  if (typeof init.body !== 'string' && init.body != null) return Promise.resolve(json(503, { error: NEEDS })); // audio, uploads
   const done = handle((init.method || 'GET').toUpperCase(), url, init.body);
   // the page's own time limit (the chat gives up after 100 s): honoured here too, or a slow model call hangs it for ever
   if (!init.signal) return done;
@@ -149,10 +155,14 @@ window.fetch = (input, init = {}) => {
 window.EventSource = class { constructor() { this.readyState = 2; } addEventListener() {} close() {} };
 window.gubernosLocal = { handle, vfs, flush: () => chain };
 document.documentElement.classList.add('local-mode');
+if (alone) document.documentElement.classList.add('phone-alone');
 function badge() {
   if (!document.body) return addEventListener('DOMContentLoaded', badge, { once: true });
   const n = outbox.length;
-  document.body.setAttribute('data-offline', `Offline · ${n ? `${n} change${n === 1 ? '' : 's'} waiting for the Mac` : boot.mirror ? 'your copy from the Mac' : 'saved to iCloud'}${boot.pending ? ` · ${boot.pending} files coming` : ''}`);
+  // on this iPhone alone the app is just working: a pill only while files are still coming from iCloud
+  const text = alone ? (boot.pending ? `${boot.pending} files coming from iCloud` : '')
+    : `Without the Mac · ${n ? `${n} change${n === 1 ? '' : 's'} waiting for it` : boot.mirror ? 'your copy from the Mac' : 'saved to iCloud'}${boot.pending ? ` · ${boot.pending} files coming` : ''}`;
+  if (text) document.body.setAttribute('data-offline', text); else document.body.removeAttribute('data-offline');
 }
 badge();
 

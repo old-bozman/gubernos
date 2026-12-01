@@ -14,14 +14,15 @@ test('last week in the chat on the first day of the week, and as a page', { time
   const page = await openPage();
   try {
     const api = async (m, u, b) => (await fetch(`${s.url}${u}`, { method: m, headers: { 'Content-Type': 'application/json' }, body: b && JSON.stringify(b) })).json();
-    // the week starts today, so the report for the week that just ended is due
-    const today = new Date(), weekday = today.toLocaleDateString('en-GB', { weekday: 'long' }).toLowerCase();
-    if (!['sunday', 'monday'].includes(weekday)) { // only those two starts exist: fake it by testing the other day of the week
-      const st = await api('GET', '/api/weekly-report/status');
-      assert.equal(st.due, false, 'mid-week: nothing due');
+    // a week start that makes today one of its first two days, so the report for the week that just ended is due
+    // (Sunday or Monday start: on Wednesday–Saturday neither does, and nothing is due)
+    const today = new Date(), day = today.getDay(); // 0 Sunday … 6 Saturday
+    const weekday = day === 0 || day === 1 ? ['sunday', 'monday'][day] : day === 2 ? 'monday' : null;
+    await api('PATCH', '/api/settings', { weeklyReport: true, ...(weekday ? { weekStart: weekday } : {}) });
+    if (!weekday) {
+      for (const w of ['sunday', 'monday']) { await api('PATCH', '/api/settings', { weekStart: w }); assert.equal((await api('GET', '/api/weekly-report/status')).due, false, 'mid-week: nothing due'); }
       return;
     }
-    await api('PATCH', '/api/settings', { weekStart: weekday });
     const y = new Date(today); y.setDate(y.getDate() - 2);
     const done = path.join(s.vault, '80_archive', '20261101-100000-ship-it.md');
     fs.mkdirSync(path.dirname(done), { recursive: true });

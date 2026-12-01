@@ -36,7 +36,7 @@ const via = (op) => async (body, { timeoutMs } = {}) => {
   try { const r = JSON.parse(await call({ op, body: JSON.stringify(body), timeoutMs: timeoutMs || 120000 })); trace('got', r.stop_reason || r.status, `${Date.now() - t0}ms`); return r; } catch (e) {
     const m = String(e?.message || e);
     trace('failed', `${Date.now() - t0}ms`, m.slice(0, 200));
-    throw m.includes(NO_KEY) ? httpError(503, 'Offline on the phone — this needs the Mac, or an API key (Settings → This iPhone)') : new Error(m);
+    throw m.includes(NO_KEY) ? httpError(503, globalThis.gubernosAlone ? 'This needs AI: add an API key in Settings → This iPhone' : 'This needs the Mac (not reachable now), or an API key in Settings → This iPhone') : new Error(m);
   }
 };
 // the key's company: Anthropic (the loop's own shape), OpenAI or Google (Gemini, the free one) through their adapters

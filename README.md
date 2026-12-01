@@ -12,8 +12,9 @@ Codex), one place to steer it. The name is Latin *gubernare*, to steer. The meth
 Allen's Getting Things Done®, Gabriele Oettingen's WOOP and Brian Johnson's Heroic (Masterpiece Days, protocols);
 Gubernos is not affiliated with any of them.
 
-> **Beta.** Gubernos is in beta: the iPhone and Apple Watch app is on TestFlight, the Mac app is a download from this
-> repository's Releases. Things change quickly, and your files stay yours whatever happens (plain Markdown on your own computer).
+> **[Gubernos in the App Store](https://apps.apple.com/app/gubernos/id6825759260)**: free, iPhone (iOS 18+) with the Apple Watch app. It runs on an iPhone alone,
+> with no computer: your files in iCloud Drive, AI with a free Google Gemini key, your own Anthropic or OpenAI key, or none.
+> Add a computer as the server for agents, the calendar and the morning brief. Your files stay yours whatever happens (plain Markdown).
 
 ### Install Gubernos
 
@@ -41,15 +42,14 @@ By hand in the Terminal: `curl -fsSL https://raw.githubusercontent.com/old-bozma
 
 **On your iPhone:**
 
-1. Install **TestFlight** from the App Store.
-2. On the iPhone, open **[testflight.apple.com/join/rBUGmgJG](https://testflight.apple.com/join/rBUGmgJG)** → **Accept** →
-   **Install**.
-3. On the computer, Gubernos → ☰ → **Settings** → **Your Mac** → **iPhone and other devices** → **Connect your iPhone**,
+1. Get **[Gubernos from the App Store](https://apps.apple.com/app/gubernos/id6825759260)** (free).
+2. On its own: **Start on this iPhone**, pick a folder in iCloud Drive, then the AI (a free Gemini key, the app shows how).
+   With a computer as the server: on the computer, Gubernos → ☰ → **Settings** → **Your Mac** → **iPhone and other devices** → **Connect your iPhone**,
    then point the iPhone's Camera at the code. The phone keeps a copy of your files, so it works when the computer is away too.
 
 **On Android:** open Gubernos in Chrome and install it as an app ([how](docs/install.md#android)).
 
-Feedback: in TestFlight take a screenshot → **Share Beta Feedback**, or open an issue here.
+Feedback: in the app ☰ → **Report bug / idea**, or open an issue here.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/concept-wheel-dark.svg">
