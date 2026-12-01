@@ -161,7 +161,7 @@ async function tunnel(req, env) {
     return json({ error: 'too many new addresses today, try again tomorrow (or use Tailscale: scripts/setup.sh phone --tailscale)' }, 503);
   }
   await env.TUNNELS.delete(`grant:${code}`); // one tunnel per check
-  await env.TUNNELS.put(countKey, String(made + 1), { expirationTtl: 2 * 86400 });
+  await env.TUNNELS.put(countKey, String(made + 1), { expirationTtl: 400 * 86400 }); // kept 400 days: the weekly metrics read them (gubernos-metrics)
   const name = `m-${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
   const hostname = `${name}.${env.TUNNEL_DOMAIN}`, acc = `/accounts/${env.CF_ACCOUNT_ID}/cfd_tunnel`;
   let t;
