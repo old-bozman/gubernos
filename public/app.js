@@ -140,11 +140,25 @@ async function load() {
   syncNativeReminders();
   syncWidgetCounts();
   syncHealth();
+  askReview();
   document.body.classList.toggle('no-voice', S.data.voice === false); // voice not installed on the Mac: hide the mic
   if (S.view === 'logbook') { S.logbook = await api('GET', '/api/logbook'); S.closedProjects = undefined; }
   if (['day', 'reflect'].includes(S.view) && S.day?.date && !S.day.loading) loadDay(S.day.date); // the day file may have changed elsewhere
   render();
   maybeBrief().then(() => { if (!S.chat?.open || S.chat.key !== 'brief') maybeWeeklyReport(); });
+}
+
+// The App Store rating: the iPhone app asks (Apple's own sheet, at most 3 times a year by Apple's rule) on a won day
+// (#1 done), from the third such day on, and then not again for 4 months from our side.
+function askReview() {
+  if (window.gubernosNative?.platform !== 'ios' || !S.data?.day?.oneDone || !S.data.today) return;
+  try {
+    const st = JSON.parse(localStorage.getItem('gubernos-review') || '{}'), today = S.data.today;
+    const won = [...new Set([...(st.won || []), today])].slice(-5);
+    const due = won.length >= 3 && (!st.asked || (new Date(today) - new Date(st.asked)) / 864e5 >= 120);
+    localStorage.setItem('gubernos-review', JSON.stringify({ won, asked: due ? today : st.asked }));
+    if (due) window.webkit?.messageHandlers?.gubernos?.postMessage({ op: 'review' })?.catch?.(() => {});
+  } catch {}
 }
 
 // ---------- dates ----------
