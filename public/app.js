@@ -3204,6 +3204,7 @@ function quickAdd(defaults = {}, prefill = {}, opts = {}) {
   if (opts.voice && S.voiceTarget) {
     const t = S.voiceTarget;
     $('.qa').classList.add('dictate');
+    if (inlineVoiceOn(t)) $('#modal').classList.add('voice-inline'); // the field itself listens (the sheet stays, hidden)
     $('.qa').insertAdjacentHTML('afterbegin', `<div class="qa-dict-h">${t === 'chat' || t === 'tchat' ? `✦ Speak to ${esc(APP_NAME)}: it goes into the chat` : 'Speak: it goes into the text field'}</div>`);
   }
   if (matchMedia('(max-width: 800px)').matches) input.placeholder = 'Task name';
@@ -3371,6 +3372,8 @@ function quickAdd(defaults = {}, prefill = {}, opts = {}) {
 function closeModal() {
   S.qaCleanup?.();
   $('#modal').innerHTML = '';
+  $('#modal').classList.remove('voice-inline');
+  inlineVoiceOff();
   S.qaSave = S.qaMic = S.qaCleanup = S.qaVoice = S.qaNote = null;
   resetMicButton(); // however the dialog closed (Cancel, Esc, tap outside, error), the mic must stop glowing
 }
@@ -3379,6 +3382,43 @@ function resetMicButton() {
   document.body.classList.remove('mic-holding');
 }
 
+// ---------- listening inside the field ----------
+// The mic in a text field or a chat (2026-12-10 Alex: "like Claude"): the field itself shows it listens (bars that
+// follow the voice, the time, then Transcribing…), the recorder sheet stays hidden. Tap the mic again to finish, ✕ to drop.
+function inlineVoiceOn(target) {
+  inlineVoiceOff();
+  S.vInline = { target, text: 'Listening…', busy: false };
+  return !!vHost();
+}
+// the field's element: the screen may redraw while we listen (a refresh, the day reloading), so find it again and redraw
+function vHost() {
+  const v = S.vInline;
+  if (!v) return null;
+  if (S.vHost?.isConnected && S.vHost.querySelector('.vfield')) return S.vHost;
+  const t = v.target;
+  const host = t.startsWith('field:') ? document.getElementById(t.slice(6))?.closest('.rf-in, .pill')
+    : $(t === 'tchat' ? '#tc-in' : '#chat-in')?.closest('.pill');
+  if (!host) return null;
+  host.classList.add('vlisten'); host.classList.toggle('vbusy', v.busy);
+  host.insertAdjacentHTML('beforeend', `<div class="vfield" aria-live="polite"><span class="vbars">${'<i></i>'.repeat(5)}</span>
+    <span class="vf-t">${esc(v.text)}</span><button type="button" class="vf-x" data-act="vf-cancel" aria-label="Stop and drop it">✕</button></div>`);
+  return (S.vHost = host);
+}
+function inlineVoiceOff() {
+  S.vHost?.classList.remove('vlisten', 'vbusy'); S.vHost?.querySelector('.vfield')?.remove(); S.vHost = null; S.vInline = null;
+}
+// its own listener, ahead of the chat's (which takes every [data-act] inside #chat)
+document.addEventListener('click', (e) => { if (e.target.closest('[data-act="vf-cancel"]')) { e.stopPropagation(); e.preventDefault(); closeModal(); } }, true);
+const inlineVoiceLevel = (x) => vHost()?.style.setProperty('--lvl', Math.min(1, x).toFixed(2));
+function inlineVoiceText(text, busy) {
+  if (!S.vInline) return;
+  Object.assign(S.vInline, { text, busy: !!busy });
+  const h = vHost(); if (!h) return;
+  const t = h.querySelector('.vf-t'); if (t) t.textContent = text;
+  h.classList.toggle('vbusy', !!busy);
+}
+const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
 // ---------- voice capture ----------
 // AICODE-NOTE: voice on the phone without the Mac (iOS offline mode, state.voice === 'device'): the shell recognizes
 // speech on the iPhone (gubernos-ios Gubernos/Speech.swift) and streams the text to window.gubernosSpeech. No Whisper and no model:
@@ -3386,39 +3426,42 @@ function resetMicButton() {
 function deviceVoiceCapture({ input, onReset }) {
   const box = $('#qa-voice');
   const call = (m) => window.webkit.messageHandlers.gubernos.postMessage(m);
-  let on = false, free = true, started = 0, tick = 0, cancelled = false;
+  let on = false, free = true, started = 0, tick = 0, cancelled = false, said = '';
   const show = (html) => { box.hidden = !html; box.innerHTML = html; $('.qa')?.classList.toggle('voice-mode', !!html); $('#mic')?.classList.toggle('recording', on); };
   const hint = () => (free ? 'Listening on the iPhone — pause or tap Done' : 'Release to finish');
   async function start({ free: f = true } = {}) {
-    free = f; cancelled = false;
+    free = f; cancelled = false; said = '';
     window.gubernosSpeech = heard;
     try { await call({ op: 'listen', free }); } catch (e) { window.gubernosSpeech = null; closeModal(); return toast(String(e?.message || e), null, null, 8000); }
     if (cancelled) return call({ op: 'listenCancel' }).catch(() => {});
     on = true; started = Date.now();
     show(`<div class="rec"><span class="rec-dot"></span><span class="rec-t" id="rec-t">0:00</span><span class="meter"><i id="rec-lvl"></i></span>
       <span class="sp" id="rec-hint">${hint()}</span><button class="btn" data-act="qa-mic">■ Done</button></div><div class="transcript" id="rec-text"></div>`);
-    tick = setInterval(() => { const s = Math.floor((Date.now() - started) / 1000), el = $('#rec-t'); if (el) el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 250);
+    tick = setInterval(() => { const el = $('#rec-t'); if (el) el.textContent = clock(Date.now() - started); if (!said) inlineVoiceText(`Listening… ${clock(Date.now() - started)}`); }, 250);
   }
   function heard(m) {
     if (cancelled) return;
     if (!m.final) {
       const t = $('#rec-text'); if (t) t.textContent = m.text ? `“${m.text}”` : '';
       const l = $('#rec-lvl'); if (l) l.style.width = `${Math.min(100, (m.level || 0) * 400)}%`;
+      inlineVoiceLevel((m.level || 0) * 4);
+      if (m.text) { said = m.text; inlineVoiceText(m.text); } // the words appear in the field as they're heard
       return;
     }
     on = false; clearInterval(tick); window.gubernosSpeech = null; resetMicButton();
-    const said = (m.text || '').trim();
-    if (!said) { show(''); closeModal(); return toast(m.error ? `Voice: ${m.error}` : "Didn't catch that — try again"); }
+    const heardText = (m.text || '').trim();
+    if (!heardText) { show(''); closeModal(); return toast(m.error ? `Voice: ${m.error}` : "Didn't catch that — try again"); }
     const target = S.voiceTarget; S.voiceTarget = null;
     if (target?.startsWith('field:')) { // a text field (Daily reflection): append what was said
       closeModal();
       const el = document.getElementById(target.slice(6));
-      if (el) { el.value = `${el.value.trim() ? `${el.value.trim()} ` : ''}${said}`; el.dispatchEvent(new Event('input', { bubbles: true })); el.focus(); }
+      if (el) { el.value = `${el.value.trim() ? `${el.value.trim()} ` : ''}${heardText}`; el.dispatchEvent(new Event('input', { bubbles: true })); el.focus(); }
       return;
     }
-    const fast = fastCommand(said);
-    if (fast) { closeModal(); return runCommand(fast, said); }
-    show(''); input.value = said; onReset(); input.focus(); // check it, then Add task
+    if (target === 'chat' || target === 'tchat') { closeModal(); if (target === 'tchat') { const box = $('#tc-in'); if (box) { box.value = heardText; return taskChatSend(); } } return chatSend(heardText); }
+    const fast = fastCommand(heardText);
+    if (fast) { closeModal(); return runCommand(fast, heardText); }
+    show(''); input.value = heardText; onReset(); input.focus(); // check it, then Add task
   }
   // finger lifted: a real hold ends it; a short tap means hands-free
   function release(heldMs) {
@@ -3486,7 +3529,8 @@ function voiceCapture({ ctx, input, notes, onReset }) {
       <span class="sp" id="rec-hint">Mic is starting…</span><button class="btn" data-act="qa-mic">■ Done</button></div>`);
     tick = setInterval(() => {
       const s = Math.floor((Date.now() - started) / 1000);
-      const el = $('#rec-t'); if (el) el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      const el = $('#rec-t'); if (el) el.textContent = clock(Date.now() - started);
+      if (rec?.state === 'recording') inlineVoiceText(`${monologue ? 'Listening — tap the mic when done' : 'Listening…'} ${clock(Date.now() - started)}`);
       if (s >= (monologue ? 1500 : 180)) stop();
     }, 250);
     try {
@@ -3514,6 +3558,7 @@ function voiceCapture({ ctx, input, notes, onReset }) {
         }
         if (rms > 0) flat = -1e9;
         const lvl = $('#rec-lvl'); if (lvl) lvl.style.width = `${Math.min(100, rms * 400)}%`;
+        inlineVoiceLevel(rms * 6);
         if (live && now - live < 400) floor = Math.min(floor, rms);
         const thr = Math.min(0.06, Math.max(0.015, floor * 2.5));
         if (live && rms > thr) { if (!heard) speechStart = now; heard = true; lastVoice = now; }
@@ -3549,6 +3594,7 @@ function voiceCapture({ ctx, input, notes, onReset }) {
       return toast(Date.now() - started > 800 ? 'Microphone glitch — reset it, please try again' : "Didn't catch that — hold the mic while talking, or tap and speak");
     }
     show(status('Transcribing…'));
+    inlineVoiceText('Transcribing…', true); inlineVoiceLevel(0);
     const recMs = Date.now() - started;
     try {
       const target = S.voiceTarget || (S.chat?.open ? 'chat' : null);

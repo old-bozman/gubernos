@@ -1763,3 +1763,25 @@ button.dc-ev:hover, .dc-ev.cal-hl { box-shadow: 0 0 0 2px var(--accent); z-index
 @media (max-width: 800px) {
   .woop textarea, .win-link, .settings input, .settings input[type=time], .settings .set-ow input, .settings select, #pc-to, .rf textarea { font-size: 16px; }
 }
+
+/* Listening inside the field (the mic in a text field or a chat): bars that follow the voice, the time, then Transcribing… */
+#modal.voice-inline { display: none; }
+.vlisten { position: relative; }
+.vfield { position: absolute; left: 1px; top: 1px; bottom: 1px; right: 48px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px;
+  background: var(--bg); border-radius: 10px; color: var(--muted); font-size: 14px; z-index: 2; animation: vf-in .15s ease-out; }
+.composer .vlisten .vfield { left: 6px; right: 54px; border-radius: 22px; }
+.vf-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vf-x { flex: none; width: 28px; height: 28px; border-radius: 50%; color: var(--muted); display: grid; place-items: center; }
+.vf-x:hover { background: var(--hover); color: var(--ink); }
+.vbars { display: flex; align-items: center; gap: 3px; height: 22px; flex: none; }
+.vbars i { width: 3px; height: 22px; border-radius: 2px; background: var(--accent); transform-origin: center;
+  transform: scaleY(calc(.18 + var(--lvl, 0) * var(--k, 1) * .82)); transition: transform .09s linear; }
+.vbars i:nth-child(1) { --k: .55; } .vbars i:nth-child(2) { --k: .85; } .vbars i:nth-child(3) { --k: 1; } .vbars i:nth-child(4) { --k: .75; } .vbars i:nth-child(5) { --k: .5; }
+.vbusy .vbars i { transform: none; animation: vf-wave 1s ease-in-out infinite; background: var(--muted); }
+.vbusy .vbars i:nth-child(2) { animation-delay: .1s; } .vbusy .vbars i:nth-child(3) { animation-delay: .2s; } .vbusy .vbars i:nth-child(4) { animation-delay: .3s; } .vbusy .vbars i:nth-child(5) { animation-delay: .4s; }
+.vlisten .rf-mic, .vlisten .chat-go.mic, .vlisten .cp-mic { color: #fff; background: var(--red); animation: vf-pulse 1.4s ease-in-out infinite; }
+.vlisten.vbusy .rf-mic, .vlisten.vbusy .chat-go.mic, .vlisten.vbusy .cp-mic { animation: none; opacity: .5; }
+@keyframes vf-wave { 0%, 100% { transform: scaleY(.2); } 50% { transform: scaleY(.7); } }
+@keyframes vf-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--red) 45%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--red) 0%, transparent); } }
+@keyframes vf-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .vbusy .vbars i, .vlisten .rf-mic, .vlisten .chat-go, .vlisten .cp-mic { animation: none; } }
