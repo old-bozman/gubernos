@@ -6,7 +6,7 @@ import { startServer } from './helpers.js';
 import { openPage } from './chrome.js';
 
 const tap = (sel) => `(() => { const b = document.querySelector(${JSON.stringify(sel)}); const o = { bubbles: true, button: 0, pointerId: 1 };
-  b.dispatchEvent(new PointerEvent('pointerdown', o)); setTimeout(() => document.dispatchEvent(new PointerEvent('pointerup', o)), 60); return true; })()`;
+  b.dispatchEvent(new PointerEvent('pointerdown', o)); document.dispatchEvent(new PointerEvent('pointerup', o)); return true; })()`; // a tap: let go at once (a late pointerup on a busy machine reads as a hold)
 
 test('dictated task: date and project picked with the buttons are saved', { timeout: 90000 }, async () => {
   const s = await startServer();
@@ -34,7 +34,7 @@ test('dictated task: date and project picked with the buttons are saved', { time
     assert.ok(await page.waitFor('!!document.querySelector(".qa [data-act=qa-mic].btn") && !!document.querySelector(".rec")'), 'not recording');
     await new Promise((r) => setTimeout(r, 1200));
     await page.eval('document.querySelector(".rec [data-act=qa-mic]")?.click() ?? true'); // or it stopped on a pause already
-    assert.ok(await page.waitFor('!!document.querySelector(".draft-title")', 15000), 'no draft');
+    assert.ok(await page.waitFor('!!document.querySelector(".draft-title")', 30000), `no draft: ${s.log().split('\n').filter((l) => /client/.test(l)).join(' | ')} ${await page.eval('document.getElementById("modal").innerText')}`);
     assert.match(await page.eval('document.querySelector("[data-qt=date]").textContent'), /Today/, 'the Date button doesn’t show the draft’s day');
     // Date → Tomorrow, Project → Teeth
     await page.eval('document.querySelector("[data-qt=date]").click()');

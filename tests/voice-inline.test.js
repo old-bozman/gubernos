@@ -6,12 +6,14 @@ import { startServer } from './helpers.js';
 import { openPage } from './chrome.js';
 
 const tap = (sel) => `(() => { const b = document.querySelector(${JSON.stringify(sel)}); const o = { bubbles: true, button: 0, pointerId: 1 };
-  b.dispatchEvent(new PointerEvent('pointerdown', o)); setTimeout(() => document.dispatchEvent(new PointerEvent('pointerup', o)), 60); return true; })()`;
+  b.dispatchEvent(new PointerEvent('pointerdown', o)); document.dispatchEvent(new PointerEvent('pointerup', o)); return true; })()`; // a tap: let go at once (a late pointerup on a busy machine reads as a hold)
 
 test('the mic listens inside the field: reflection field and chat', { timeout: 90000 }, async () => {
   const s = await startServer();
-  const page = await openPage({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+  const page = await openPage({ args: ['--autoplay-policy=no-user-gesture-required'] });
   try {
+    // a tone for a microphone: headless Chrome's fake device can hang getUserMedia (macOS 27, 2026-12-15)
+    await page.onNewDocument('navigator.mediaDevices.getUserMedia = async () => { const c = new AudioContext(), o = c.createOscillator(), d = c.createMediaStreamDestination(); o.connect(d); o.start(); return d.stream; };');
     await page.resize(392, 735, true);
     await page.goto(`${s.url}/#/reflect`);
     assert.ok(await page.waitFor('!!document.querySelector(".rf-in .rf-mic")', 15000), 'no mic in the reflection');
