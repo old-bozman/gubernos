@@ -3254,7 +3254,8 @@ function quickAdd(defaults = {}, prefill = {}, opts = {}) {
       .map((x) => opt('list', x.slug, `☑ ${esc(x.title)} <span class="c">${x.items.length}</span>`, picked.template === x.slug)).join('')}${picked.checklist ? opt('list', '-', 'Not a list', false) : ''}</div>`;
     if (pop === 'prio') box.innerHTML = `<div class="chips">${opt('priority', 'urgent', 'P1 · urgent', p.priority === 'urgent')}${opt('priority', 'planned', 'P2 · planned', (p.priority || 'planned') === 'planned')}${opt('priority', 'someday', 'P4 · someday', p.priority === 'someday')}</div>`;
   };
-  const setPick = (k, v) => { picked[k] = v || null; pop = null; newProj = null; update(); input.focus(); };
+  // after dictation the buttons set the drafts, which are what Add task saves (2026-12-15 Alex: a date or project picked there was lost)
+  const setPick = (k, v) => { if (voice.drafts()) voice.setAll(k, v || null); else picked[k] = v || null; pop = null; newProj = null; update(); input.focus(); };
   // "+ New project" right in the dialog: name + category, created on the spot and picked for this task.
   let newProj = null;
   const createProject = async () => {
@@ -3269,7 +3270,7 @@ function quickAdd(defaults = {}, prefill = {}, opts = {}) {
   $('#qa-tools').onclick = (e) => {
     const b = e.target.closest('[data-qt]');
     if (!b) return;
-    if (b.dataset.qt === 'agent') { const cur = parsed().assigned; picked.assigned = cur === 'agent' ? 'me' : 'agent'; return update(); }
+    if (b.dataset.qt === 'agent') { const cur = shown().assigned; if (voice.drafts()) voice.setAll('assigned', cur === 'agent' ? 'me' : 'agent'); else picked.assigned = cur === 'agent' ? 'me' : 'agent'; return update(); }
     if (b.dataset.qt === 'list' && !S.data.checklists?.length) { picked.checklist = !picked.checklist; return update(); } // no templates yet: just a switch
     pop = pop === b.dataset.qt ? null : b.dataset.qt;
     update();
@@ -3278,7 +3279,7 @@ function quickAdd(defaults = {}, prefill = {}, opts = {}) {
     const n = e.target.closest('[data-np], [data-np-cat]');
     if (n) {
       if (n.dataset.npCat) { newProj.title = $('#qa-np-title').value; newProj.cat = n.dataset.npCat; update(); return $('#qa-np-title').focus(); }
-      if (n.dataset.np === 'open') { newProj = { title: '', cat: proj(parsed().project)?.category || null }; update(); return $('#qa-np-title').focus(); }
+      if (n.dataset.np === 'open') { newProj = { title: '', cat: proj(shown().project)?.category || null }; update(); return $('#qa-np-title').focus(); }
       if (n.dataset.np === 'back') { newProj = null; return update(); }
       if (n.dataset.np === 'create') return createProject();
     }
@@ -3298,7 +3299,7 @@ function quickAdd(defaults = {}, prefill = {}, opts = {}) {
     const typed = parseQuick(input.value, { projects: S.data.projects.filter((x) => x.status === 'active'), today: S.data.today, assistant: ME().assistant?.id });
     for (const k of ['due', 'priority', 'assigned', 'project']) if (typed[k] != null && typed[k] !== prevTyped[k]) delete picked[k];
     prevTyped = typed;
-    const p = parsed();
+    const p = shown();
     drawTools(p);
     const chips = [];
     if (p.reminder) chips.push(`<span class="pill">⏰ ${p.time}</span>`);
@@ -3340,8 +3341,9 @@ function quickAdd(defaults = {}, prefill = {}, opts = {}) {
   };
   notes.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save(); };
   const voice = voiceCapture({ ctx, input, notes, onReset: update });
+  const shown = () => (voice?.drafts() ? { ...parsed(), ...voice.values() } : parsed()); // what the buttons show: the dictated draft's values
   const save = async () => {
-    if (voice.drafts()) return voice.saveDrafts(prefill);
+    if (voice.drafts()) return voice.saveDrafts(prefill, picked);
     const p = parsed();
     if (!p.title) return;
     const t = await api('POST', '/api/tasks', { title: p.title, notes: notes.value, due: p.due, deadline: p.deadline, reminder: p.reminder || null, priority: p.priority || 'planned', recurrence: p.recurrence,
@@ -3551,7 +3553,7 @@ function voiceCapture({ ctx, input, notes, onReset }) {
         const rms = Math.sqrt(sum / data.length);
         const now = Date.now();
         // no signal for 3 s: the analyser itself may be dead (iOS, suspended context) while the recorder works — stop by hand
-        if (rms === 0 && ++flat === 180) { ready(handsFree ? 'Tap Done when finished' : hint()); clog('analyser silent — manual stop'); }
+        if (rms === 0 && ++flat === 180) { ready(handsFree ? 'Tap Done when finished' : hint()); clog(`analyser silent — manual stop (audio ${audio?.state || '?'})`); }
         if (rms > 0 && !live) {
           live = now; ready(monologue ? 'Take your time: tap Done when you’ve finished' : hint());
           if (now - started > 300) clog(`mic live after ${now - started}ms (${stream.getAudioTracks()[0]?.label || '?'})`);
@@ -3567,7 +3569,8 @@ function voiceCapture({ ctx, input, notes, onReset }) {
           const pause = S.focus ? 900 : now - speechStart > 5000 ? 3000 : 1500;
           if (heard && now - lastVoice > pause) { clog(`auto-stop after ${now - started}ms`); return stop(); }
         }
-        if (handsFree && !monologue && rec?.state === 'recording' && !live && flat >= 0 && now - started > 8000) return stop(); // dead analyser: let Whisper decide
+        // a dead analyser can't hear the pause: recording goes on until Done (or the 3-minute cap), as the hint says —
+        // stopping at 8 s cut dictation off mid-sentence (2026-12-15)
         raf = requestAnimationFrame(loop);
       };
       loop();
@@ -3652,7 +3655,8 @@ function voiceCapture({ ctx, input, notes, onReset }) {
 
   function renderDrafts() {
     const btn = $('#qa-savebtn');
-    if (!drafts) { show(''); if (btn) btn.textContent = 'Add task'; return; }
+    if (!drafts) { show(''); if (btn) btn.textContent = 'Add task'; onReset(); return; }
+    onReset(); // the Date / Project / P / Agent buttons show the drafts' values
     const n = drafts.filter((d) => d.on).length;
     if (btn) btn.textContent = n === 1 ? 'Add task' : `Add ${n} tasks`;
     $('#qa-runwrap').hidden = !drafts.some((d) => d.on && d.assigned === 'agent');
@@ -3685,15 +3689,19 @@ function voiceCapture({ ctx, input, notes, onReset }) {
     start, release, stop,
     recording: () => rec?.state === 'recording',
     drafts: () => !!drafts?.some((d) => d.on && d.title.trim()),
+    // the buttons under the title: they show the first draft's values and set every draft's
+    values: () => { const d = drafts?.find((x) => x.on) || drafts?.[0]; return d ? { due: d.due || null, priority: d.priority || 'planned', assigned: d.assigned || 'me', project: d.project || null } : {}; },
+    setAll(k, v) { for (const d of drafts || []) d[k] = k === 'priority' ? v || 'planned' : k === 'assigned' ? v || 'me' : v; renderDrafts(); },
     transcript: () => (drafts ? transcript : ''),
     cleanup: () => { cancelled = true; if (rec?.state === 'recording') rec.stop(); stopMedia(); },
-    async saveDrafts(prefill) {
+    async saveDrafts(prefill, picked = {}) {
       const run = $('#qa-run')?.checked;
       const made = [];
       for (const d of drafts.filter((x) => x.on && x.title.trim())) {
         made.push(await api('POST', '/api/tasks', { title: d.title.trim(), notes: d.notes, due: d.due, deadline: d.deadline, priority: d.priority, recurrence: d.recurrence || null,
           reminder: d.reminder && d.due ? `${d.due}T${d.reminder.slice(11, 16)}` : null, // the time follows a date changed in the draft
-          assigned: d.assigned, project: d.project, labels: d.labels, source: prefill.source || 'manual' }));
+          assigned: d.assigned, project: d.project, labels: d.labels, source: prefill.source || 'manual',
+          ...(picked.checklist ? { checklist: true, template: picked.template || undefined } : {}) }));
       }
       closeModal();
       made.forEach(replaceTask);

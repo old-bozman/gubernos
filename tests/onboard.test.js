@@ -150,8 +150,10 @@ test('someone who left before the interview finds the way back on Today, until i
 });
 
 test('in the interview a long press on the mic starts the talk: letting go does not end it', { timeout: 40000 }, async () => {
-  const mic = await openPage({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  const mic = await openPage();
   try {
+    // a tone for a microphone: headless Chrome's fake device can hang getUserMedia (macOS 27, 2026-12-15)
+    await mic.onNewDocument('navigator.mediaDevices.getUserMedia = async () => { const c = new AudioContext(), o = c.createOscillator(), d = c.createMediaStreamDestination(); o.connect(d); o.start(); return d.stream; };');
     await mic.goto(`${s.url}/#/onboard`);
     assert.ok(await mic.waitFor('document.querySelector("[data-voice][data-dictate=ob-msg], [data-dictate=ob-msg] [data-voice]")'), 'no mic');
     await mic.eval('document.querySelector("[data-voice][data-dictate=ob-msg], [data-dictate=ob-msg] [data-voice]").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }))');
