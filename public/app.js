@@ -5598,6 +5598,9 @@ async function closeProject(slug, drop = false) {
 // AICODE-NOTE (iOS): never CREATE the AudioContext before getUserMedia — iOS then records silence (0-byte clips).
 // Create it right after the stream exists; on later presses only resume() it inside the gesture.
 const mic = { ctx: null, stream: null, idle: 0 };
+// Resumes the context inside the finger's own events (never creates it: see above). pointerdown on a mic with touchstart
+// prevented is no gesture to iOS, pointerup is: resumed only at pointerdown, the context stayed suspended, the meter read
+// zeros and the mic in a field or the chat stopped hearing pauses (and, before 4de42fc, cut dictation at 8 s) — 2026-12-15.
 function micGesture() {
   try { if (mic.ctx && mic.ctx.state !== 'running') mic.ctx.resume(); } catch { /* no audio */ }
 }
@@ -5672,6 +5675,7 @@ document.addEventListener('pointerdown', (e) => {
     b.classList.remove('holding');
     document.body.classList.remove('mic-holding');
     getSelection()?.removeAllRanges();
+    micGesture(); // the lift is the gesture iOS accepts for audio: wakes the meter, so a pause ends hands-free dictation
     S.qaVoice?.release(Date.now() - t0, ev.type);
     $('#mic')?.classList.toggle('recording', !!S.qaVoice?.recording());
   };
