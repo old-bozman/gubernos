@@ -51,3 +51,13 @@ test('the brief is off where it isn’t switched on', { timeout: 30000 }, async 
     assert.deepEqual((await s.post('/api/brief/open', {})).body, { enabled: false });
   } finally { await s.stop(); }
 });
+
+test('a quote opens the brief: Time, Love and Work take turns a day each, in the order of the vault file', async () => {
+  const Q = await import('../lib/quotes.js');
+  const md = '# Morning quotes\n\n## Time\n- "T1" — Seneca, Letters 1\n- "T2" — Seneca\n\n## Love\n- “L1” – Sophocles\n\n## Work\n- "W1" — Epictetus\nnot a quote\n';
+  assert.deepEqual(Q.parse(md), { time: [{ text: 'T1', by: 'Seneca, Letters 1' }, { text: 'T2', by: 'Seneca' }], love: [{ text: 'L1', by: 'Sophocles' }], work: [{ text: 'W1', by: 'Epictetus' }] });
+  const days = ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22'].map((d) => Q.forDay(d, md).text);
+  assert.equal(new Set(days.slice(0, 3)).size, 3, 'three days, three sections');
+  assert.ok(days.includes('T1') && days.includes('T2'), 'the section goes through its quotes');
+  assert.equal(Q.forDay('2026-12-16', '# nothing here'), null);
+});
