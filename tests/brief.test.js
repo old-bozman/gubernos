@@ -61,3 +61,11 @@ test('a quote opens the brief: Time, Love and Work take turns a day each, in the
   assert.ok(days.includes('T1') && days.includes('T2'), 'the section goes through its quotes');
   assert.equal(Q.forDay('2026-12-16', '# nothing here'), null);
 });
+
+test('a vault without morning-quotes.md (made before the kit had it) reads the kit\'s quotes', async () => {
+  const Q = await import('../lib/quotes.js');
+  const kit = fs.readFileSync(new URL('../kit/vault/40_reference/personal-os/morning-quotes.md', import.meta.url), 'utf8');
+  const all = Q.parse(kit);
+  assert.ok(all.time?.length && all.love?.length && all.work?.length, 'the kit has all three sections');
+  if (!fs.existsSync(Q.FILE())) assert.ok(Q.forDay('2026-12-17')?.text, 'no vault file: the kit\'s quote');
+});
