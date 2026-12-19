@@ -3487,10 +3487,12 @@ const MIC_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
 function voiceCapture({ ctx, input, notes, onReset }) {
   if (S.data.voice === 'device') return deviceVoiceCapture({ input, onReset });
   const box = $('#qa-voice');
-  let rec = null, stream = null, audio = null, src = null, raf = 0, tick = 0, started = 0, drafts = null, transcript = '', cancelled = false;
+  let rec = null, stream = null, audio = null, src = null, tap = null, raf = 0, tick = 0, started = 0, drafts = null, transcript = '', cancelled = false;
+  let copy = { chunks: [], rate: 0 }; // the meter's own copy of the sound (see start)
   const stopMedia = () => {
     cancelAnimationFrame(raf); clearInterval(tick);
-    try { src?.disconnect(); } catch { /* already gone */ }
+    try { src?.disconnect(); tap?.disconnect(); } catch { /* already gone */ }
+    tap = null;
     if (stream) micRelease(); // keep the shared stream warm for the next press
     stream = audio = src = null;
   };
@@ -3539,6 +3541,16 @@ function voiceCapture({ ctx, input, notes, onReset }) {
       audio = micContext();
       const an = audio.createAnalyser(); an.fftSize = 512;
       src = audio.createMediaStreamSource(stream); src.connect(an);
+      // AICODE-NOTE: a second copy of the sound, taken from the meter's graph. In the car (the mic is the car's Bluetooth,
+      // "BMW 34350") the meter heard the speech and MediaRecorder handed back 0 bytes ("tiny blob 0", 2026-12-18): upload()
+      // then sends this copy instead of losing what was said. Silent output (gain 0): the node only runs when connected.
+      copy = { chunks: [], rate: audio.sampleRate };
+      try {
+        tap = audio.createScriptProcessor(4096, 1, 1);
+        const mute = audio.createGain(); mute.gain.value = 0;
+        tap.onaudioprocess = (e) => { if (rec?.state === 'recording') copy.chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+        src.connect(tap); tap.connect(mute); mute.connect(audio.destination);
+      } catch { tap = null; }
       let flat = 0; // frames with exactly zero signal → analyser is dead (e.g. suspended context)
       const data = new Uint8Array(an.fftSize);
       // AICODE-NOTE: voice-activity detection. Noise floor = the QUIETEST frame of the first 400 ms (people often
@@ -3590,6 +3602,12 @@ function voiceCapture({ ctx, input, notes, onReset }) {
 
   async function upload(blob) {
     blob = await toWav(blob); // the Mac reads WAV with no ffmpeg (lib/voice.js)
+    if (blob.size < 2000 || blob.type !== 'audio/wav') { // the recorder failed: the meter's copy, if it heard anything
+      const w = await pcmWav(copy.chunks, copy.rate);
+      clog(`recorder gave ${blob.size} bytes (${blob.type || '?'}) → ${w ? `the meter's copy, ${w.size} bytes` : `no copy either (${copy.chunks.length} chunks, audio ${mic.ctx?.state || '?'})`}`);
+      if (w) blob = w;
+    }
+    copy = { chunks: [], rate: 0 };
     if (blob.size < 2000) {
       clog(`tiny blob ${blob.size} after ${Date.now() - started}ms`);
       show(''); closeModal();
@@ -4857,6 +4875,7 @@ async function runCommand(c, heard = '') {
   const missing = (what) => toast(`${what} — heard “${heard.slice(0, 60)}”`);
   switch (c.name) {
     case 'reschedule_overdue': return rescheduleOverdue();
+    case 'move_today': return moveTodayToTomorrow();
     case 'focus': return startFocus(c.taskId);
     case 'focus_done': return S.focus ? focusDone() : missing('Not in focus');
     case 'focus_skip': return S.focus ? focusSkip() : missing('Not in focus');
@@ -4957,6 +4976,22 @@ async function rescheduleOverdue() {
     await Promise.all(prev.map(([id, due]) => api('PATCH', `/api/tasks/${id}`, { due })));
     load();
   }, GRACE_MS);
+}
+
+// "Move all today's tasks to tomorrow": every open task due today or earlier → tomorrow; one Undo restores the dates.
+// (2026-12-17 it was taken for a new task, and an agent then spent minutes re-dating 8 files.)
+async function moveTodayToTomorrow(ids = null) {
+  const today = S.data.today, tomorrow = quickDate('tomorrow');
+  const list = S.data.tasks.filter((t) => open(t) && !pendingDone.has(t.id) && (ids ? ids.includes(t.id) : t.due && t.due <= today));
+  if (!list.length) return toast(ids ? 'Those tasks are gone' : 'Nothing due today');
+  const prev = list.map((t) => [t.id, t.due]);
+  await Promise.all(list.map((t) => api('PATCH', `/api/tasks/${t.id}`, { due: tomorrow })));
+  await load();
+  toast(`Moved ${list.length} ${list.length === 1 ? 'task' : 'tasks'} to tomorrow`, 'Undo', async () => {
+    await Promise.all(prev.map(([id, due]) => api('PATCH', `/api/tasks/${id}`, { due })));
+    load();
+  }, GRACE_MS);
+  return list.length;
 }
 
 // ---------- palette (⌘K) ----------
@@ -5616,6 +5651,21 @@ async function toWav(blob) {
     const ctx = new Ctx();
     const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
     ctx.close?.();
+    return await bufferWav(audio);
+  } catch (e) { clog(`wav conversion failed: ${e.message}`); return blob; }
+}
+// Raw samples (the meter's copy) → the same WAV; null when there is nothing but silence.
+async function pcmWav(chunks, rate) {
+  try {
+    const len = chunks.reduce((s, c) => s + c.length, 0);
+    if (!rate || len < rate / 4 || !chunks.some((c) => c.some((v) => Math.abs(v) > 1e-4))) return null;
+    const buf = new OfflineAudioContext(1, 1, rate).createBuffer(1, len, rate), d = buf.getChannelData(0);
+    let o = 0; for (const c of chunks) { d.set(c, o); o += c.length; }
+    return await bufferWav(buf);
+  } catch (e) { clog(`copy to wav failed: ${e.message}`); return null; }
+}
+async function bufferWav(audio) {
+  {
     const rate = 16000, n = Math.ceil(audio.duration * rate);
     const off = new OfflineAudioContext(1, n, rate);
     const src = off.createBufferSource(); src.buffer = audio; src.connect(off.destination); src.start();
@@ -5627,7 +5677,7 @@ async function toWav(blob) {
     str(36, 'data'); out.setUint32(40, pcm.length * 2, true);
     for (let i = 0; i < pcm.length; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
     return new Blob([out], { type: 'audio/wav' });
-  } catch (e) { clog(`wav conversion failed: ${e.message}`); return blob; }
+  }
 }
 async function micStream() {
   clearTimeout(mic.idle);
@@ -5692,6 +5742,9 @@ const normSpeech = (s) => s.toLowerCase().replace(/[.,!?…"'«»“”:;—-]/g
 const DROP_WORDS = ['drop', 'дроп', 'неактуально', 'не актуально', 'удали', 'удали задачу', 'удалить', 'удалить задачу', 'забудь', 'выкинь'];
 const MOVE = (kind, say) => ({ when: () => S.focus || S.openId, name: 'move', due: () => quickDate(kind), say });
 const FAST_COMMANDS = [
+  { when: () => !S.focus, name: 'move_today', say: ['перенеси все на завтра', 'перенеси всё на завтра', 'перенеси все задачи на завтра', 'перенеси сегодняшние на завтра',
+    'перенеси сегодняшние задачи на завтра', 'перенеси все сегодняшние задачи на завтра', 'перенеси все задачи с сегодня на завтра', 'move all to tomorrow',
+    'move everything to tomorrow', 'move all tasks to tomorrow', 'move all today s tasks to tomorrow', 'move today s tasks to tomorrow', 'move today to tomorrow'] },
   { when: () => (S.focus && S.focus.mode !== 'review' && !currentItem()) || (!S.focus && S.openId), name: 'drop', say: DROP_WORDS },
   { when: () => true, name: 'undo', say: ['undo', 'revert', 'отмени', 'отмена', 'отменить', 'верни назад'] },
   { when: () => S.focus || S.openId, name: 'complete_current', say: ['complete', 'completed', 'закрой', 'закрыть', 'выполнено', 'выполнил'] },
@@ -6126,6 +6179,8 @@ function actionLabel(a) {
     timeblock: `⏱ Block ${a.start ? `${d} ${a.start.slice(11)}` : 'time'}`, open_task: 'Open task',
     plan_day: '▤ Plan the day', run: `▶ Do it: ${(a.text || '').replace(/\s+/g, ' ').slice(0, 48)}${(a.text || '').length > 48 ? '…' : ''}`, drop_decision: '✕ Not a decision', decision_to: `→ Make it a ${a.text || 'task'}`,
     email: `✉ ${a.threadId ? 'Reply' : 'Email'} to ${(a.to || '').replace(/<.*>/, '').trim().slice(0, 28) || '…'}`, link_email: `✉ Link “${(a.subject || 'email').slice(0, 30)}”`,
+    report: `⚑ Report ${a.kind === 'idea' ? 'idea' : 'bug'}: ${(a.text || '').replace(/\s+/g, ' ').slice(0, 40)}${(a.text || '').length > 40 ? '…' : ''}`,
+    move_tasks: `◷ ${(a.taskIds || []).length} tasks → ${d}`,
     set_woop: Object.entries(a.woop || {}).map(([k, v]) => `↯ ${k[0].toUpperCase()}${k.slice(1)}: ${v.length > 60 ? `${v.slice(0, 59)}…` : v}`).join(' · ') }[a.type] || a.type;
 }
 function renderChat() {
@@ -6176,10 +6231,29 @@ async function postChat(body) {
     throw new Error(`the connection to your Mac dropped (HTTP ${res.status}). Try again`);
   }
 }
+// Said or typed in a chat, these don't need the model: a report about the app ("баг: …"), and the commands that act on
+// all of today's tasks (in a task's chat also "на завтра" & co. for that task). Returns true when handled.
+const CHAT_COMMANDS = new Set(['move_today', 'reschedule_overdue']);
+function chatShortcut(msg, inTask) {
+  const fb = msg.match(FEEDBACK_RE);
+  if (fb && msg.length > fb[0].length) { reportByVoice(/иде|idea/i.test(fb[1]) ? 'idea' : 'bug', msg.slice(fb[0].length)); return 'report'; }
+  const c = fastCommand(msg);
+  if (c && (CHAT_COMMANDS.has(c.name) || (inTask && c.name === 'move'))) { runCommand(c, msg); return 'command'; }
+  return null;
+}
+const chatShortcutNote = (done) => (done === 'command' ? '_Done — Undo is at the bottom of the screen for a few seconds._'
+  : ME().feedbackRemote ? '_Check the report and tap Send._' : '_Sent to the developer as a bug report._');
 async function chatSend(text) {
   const C = S.chat;
   if (!C?.open) openChat();
   const msg = String(text || '').trim();
+  if (msg && !S.chat.busy && !S.pendingAtt?.ask?.length) {
+    const done = chatShortcut(msg, false);
+    if (done) {
+      S.chat.msgs.push({ role: 'user', text: msg }, { role: 'ai', text: chatShortcutNote(done) });
+      S.chat.draft = ''; return renderChat();
+    }
+  }
   const pending = takePending('ask');
   if (!msg && !pending.length) return;
   if (S.chat.busy) return toast('Still thinking — one moment');
@@ -6256,6 +6330,16 @@ async function runAgentAction(a, replyText = '') {
       }
       await startRun(rt.id, a.text); toast('Agent started — progress is in the task chat');
       if (S.openId !== rt.id) { S.openId = rt.id; if (matchMedia('(max-width: 800px)').matches) closeChat(); render(); }
+    }
+    if (a.type === 'report') await sendFeedback({ kind: a.kind === 'idea' ? 'idea' : 'bug', text: a.text || replyText });
+    if (a.type === 'move_tasks') {
+      const list = (a.taskIds || []).map(taskById).filter((x) => x && open(x));
+      if (!list.length || !a.date) throw new Error('tasks not found');
+      const prev = list.map((x) => [x.id, x.due]);
+      await Promise.all(list.map((x) => api('PATCH', `/api/tasks/${x.id}`, { due: a.date })));
+      toast(`Moved ${list.length} ${list.length === 1 ? 'task' : 'tasks'} → ${dateLabel(a.date)[0]}`, 'Undo', async () => {
+        await Promise.all(prev.map(([id, due]) => api('PATCH', `/api/tasks/${id}`, { due }))); load();
+      }, GRACE_MS);
     }
     if (a.type === 'link_email') { need(); await api('POST', `/api/tasks/${t.id}/mail`, { threadId: a.threadId, subject: a.subject }); toast('Linked to the task'); }
     if (a.type === 'set_woop') { need(); await patch(t.id, { woop: a.woop }); toast(`WOOP: ${Object.keys(a.woop).join(', ')} saved`); }
@@ -6367,6 +6451,8 @@ async function taskChatSend(opts = {}) {
   if (!id || (!msg && !pending.length)) return;
   const st = (S.tchat[id] = S.tchat[id] || {});
   if (st.busy) return toast('Still thinking — one moment');
+  if (msg && !pending.length && !opts.woop && chatShortcut(msg, true)) { if (box && !opts.message) box.value = ''; return; } // "на завтра", "баг: …"
+
   st.draft = '';
   let attachments = [];
   if (pending.length) {
