@@ -2545,12 +2545,13 @@ function decisionCard(d) {
     <div class="dec-q" data-act="dec-toggle" data-slug="${d.slug}"><div class="dec-qt">${esc(d.question)}</div>${due ? `<span class="dec-due ${cls}">${due}</span>` : ''}</div>
     ${d.rec && !expanded ? `<div class="dec-rec"><span class="lbl">Recommended ${d.rec}</span> ${inline(recWhy(d.recommendation))}</div>` : ''}
     ${expanded ? `<div class="dec-body">
+      ${d.intro ? `<div class="dec-intro md">${md(d.intro, false)}</div>` : ''}
       <div class="dec-opts">${d.options.map(opt).join('')}</div>
       ${d.recommendation ? `<div class="dec-sec"><div class="lbl">Recommendation</div><div class="md">${md(d.recommendation, false)}</div></div>` : ''}
       ${d.missing ? `<div class="dec-sec"><div class="lbl">Missing info</div><div class="md">${md(d.missing, false)}</div></div>` : ''}
       ${d.criteria ? `<details class="dec-sec"><summary class="lbl">Criteria</summary><div class="md">${md(d.criteria, false)}</div></details>` : ''}
       ${d.fallback ? `<div class="dec-sec"><div class="lbl">If nobody decides</div><div class="md">${md(d.fallback, false)}</div></div>` : ''}
-      ${ME().obsidian ? `<a class="dec-file" href="${obsidianPath(d.file)}">Open in Obsidian ↗</a>` : ''}</div>` : `<button class="linkbtn dec-more" data-act="dec-toggle" data-slug="${d.slug}">Options, missing info…</button>`}
+      ${ME().obsidian ? `<a class="dec-file" href="${obsidianPath(d.file)}">Open in Obsidian ↗</a>` : ''}</div>` : `<button class="linkbtn dec-more" data-act="dec-toggle" data-slug="${d.slug}">${d.intro ? 'Context, options…' : 'Options, missing info…'}</button>`}
     ${acts}</section>`;
 }
 function decisionsHtml() {
