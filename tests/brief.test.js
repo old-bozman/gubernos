@@ -31,6 +31,7 @@ console.log(JSON.stringify({ structured_output: { advice: ['Protect the morning 
     assert.match(b.text, /#1:\*\* not set yet/);
     assert.ok(b.text.includes(`[(tax) File the tax return](#/task/${t.id})`), b.text);
     assert.match(b.text, /\*\*How to run today\*\*\n- Protect the morning/);
+    assert.match(b.text, /\*\*Pick and start\*\*\n- Pick the #1 and at most 2 more/, 'the brief ends with picking and starting');
     assert.deepEqual(b.actions.map((x) => [x.type, x.taskId ?? null]), [['run', t.id], ['run', null], ['create_task', null], ['plan_day', null]], 'an id the model made up is not used');
     const nt = b.actions.find((x) => x.type === 'create_task'); // a meeting that needs a task: + Task, due today
     assert.equal(nt.text, 'Prepare questions for the 14:00 intro'); assert.equal(nt.date, new Date().toLocaleDateString('sv'));
@@ -68,4 +69,26 @@ test('a vault without morning-quotes.md (made before the kit had it) reads the k
   const all = Q.parse(kit);
   assert.ok(all.time?.length && all.love?.length && all.work?.length, 'the kit has all three sections');
   if (!fs.existsSync(Q.FILE())) assert.ok(Q.forDay('2026-12-17')?.text, 'no vault file: the kit\'s quote');
+});
+
+// 2026-12-20 Alex: the brief ends with picking and starting. Pick the #1 and at most 2 more, then a sprint; today's tasks
+// pushed 3+ times are named (at most 2, most-moved first) to split or drop; the last button starts the #1 once it is set.
+test('the brief ends with pick and start: stuck tasks named, ▶ Start #1 once the #1 is set', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gubernos-close-'));
+  process.env.GUBERNOS_VAULT = d; process.env.GUBERNOS_DATA_DIR = path.join(d, 'data'); process.env.GUBERNOS_CONFIG_DIR = path.join(d, 'config');
+  try {
+    const B = await import('../lib/brief.js');
+    const t = (id, title, moved) => ({ id, title, moved });
+    const f = { overdue: [t('a', 'Permit appointment', 19), t('b', 'Call the plumber', 1)], dueToday: [t('c', 'Talk to the neighbours', 13), t('d', 'Order wallpaper', 4), t('c', 'Talk to the neighbours', 13)], one: null };
+    const lines = B.closing(f);
+    assert.equal(lines[0], '**Pick and start**');
+    assert.match(lines[1], /Pick the #1 and at most 2 more, then a 25-minute sprint on the #1 before noon/);
+    assert.equal(lines.length, 3);
+    assert.match(lines[2], /Permit appointment\]\(#\/task\/a\) \(19×\) · \[Talk to the neighbours\]\(#\/task\/c\) \(13×\): split to a 15-minute step or drop/);
+    assert.doesNotMatch(lines[2], /wallpaper|plumber/, 'at most 2, the most moved; a task moved once is not stuck');
+    assert.equal(B.closing({ overdue: [t('b', 'Call', 2)], dueToday: [], one: null }).length, 2, 'nothing stuck: no line');
+    assert.deepEqual(B.lastAction(f), { type: 'plan_day', items: [] }, 'no #1 yet: plan the day');
+    assert.deepEqual(B.lastAction({ ...f, one: { text: 'Mia stage 2', task: 'x', done: false } }), { type: 'start_one', taskId: 'x', text: 'Mia stage 2', items: [] });
+    assert.equal(B.lastAction({ ...f, one: { text: 'Mia stage 2', task: 'x', done: true } }).type, 'plan_day', 'a done #1 is not started again');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });

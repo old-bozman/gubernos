@@ -1392,6 +1392,7 @@ async function applyPlan() {
     try { const r = await api('POST', '/api/day/block', { date: today, kind: k, start: b.start, end: b.end }); undo.deep.push(r.blocks.find((x) => x.kind === k && x.start === b.start)?.event); blocks++; } catch { failed++; }
   }
   S.plan = null; S.planFree = null; S.planInfoAt = 0; S.planDay = null;
+  S.sprintOffer = today; // the #1 card offers the first sprint right away (startSprint)
   location.hash = '#/today';
   await load();
   toast(`Planned: ${blocks} new block${blocks === 1 ? '' : 's'}${shifted ? ` · ${shifted} moved in calendar` : ''} · ${runs} agent${runs === 1 ? '' : 's'} · ${moved} moved${failed ? ` · ${failed} failed` : ''}`, 'Undo', async () => {
@@ -1935,7 +1936,7 @@ function todayOneHtml() {
   if (!one) return `<a class="one-card today-one unset" href="#/day"><b class="one-n">#1</b><span class="muted">Set today’s #1 — the one result that makes today a win</span></a>`;
   const title = one.text || t?.title || one.link;
   // Focus on #1; a #1 in your own words (or a win) becomes a task first (the server makes it, PUT /api/day/one)
-  const go = b.oneDone || (t && !open(t)) ? '' : `<button class="s-focus" data-act="${t ? 'focus-start' : 'one-focus'}" ${t ? `data-id="${esc(t.id)}"` : ''} title="Focus on it" aria-label="Focus on it">${ICON.focus}</button>`;
+  const go = b.oneDone || (t && !open(t)) ? '' : t && S.sprintOffer === S.data.today && !pomo?.running ? `<button class="btn primary one-sprint" data-act="one-sprint" data-id="${esc(t.id)}">▶ Start a sprint on #1</button>` : `<button class="s-focus" data-act="${t ? 'focus-start' : 'one-focus'}" ${t ? `data-id="${esc(t.id)}"` : ''} title="Focus on it" aria-label="Focus on it">${ICON.focus}</button>`;
   return `<div class="one-card today-one ${b.oneDone ? 'done' : ''}"><button class="check ${b.oneDone ? 'done' : ''}" data-act="today-one-done" aria-label="${b.oneDone ? 'Not done yet' : '#1 done'}"></button>
     <div class="plan-main">${t ? `<button class="plan-t" data-act="open-id" data-id="${esc(t.id)}">` : '<a class="plan-t" href="#/day">'}<b class="one-n">#1</b> ${inline(title)}${t ? '</button>' : '</a>'}
       ${t?.woop?.plan && !b.oneDone ? `<div class="one-woop">↯ ${woopPlanHtml(t.woop.plan)}</div>` : ''}
@@ -3901,6 +3902,7 @@ document.addEventListener('click', async (e) => {
     case 'est-open': if (S.plan) { S.plan.estOpen = S.plan.estOpen === a.dataset.id ? null : a.dataset.id; renderMain(); } return;
     case 'est-set': return setEstimate(a.dataset.id, a.dataset.min);
     case 'plan-apply': return applyPlan();
+    case 'one-sprint': return startSprint(a.dataset.id);
     case 'plan-one-pick': {
       const c = S.oneChoices?.[+a.dataset.i], P = S.plan;
       if (!c) return;
@@ -5157,6 +5159,14 @@ function startMode(mode, id = null) {
   render();
 }
 const startFocus = (id = null) => startMode('focus', id);
+// Focus on a task with the sprint running: the brief's ▶ Start #1, and the #1 card right after Plan the day (2026-12-20 Alex:
+// choosing isn't enough, start it). Leaving S.sprintOffer ends the offer on the card.
+function startSprint(id) {
+  S.sprintOffer = null;
+  const t = taskById(id);
+  if (!t || !open(t)) return toast('The #1 is done or gone');
+  startFocus(id); pomoStart();
+}
 function nextFocus(extraSkip) {
   const q = modeQueue(S.focus.mode, [...S.focus.skipped, ...(extraSkip ? [extraSkip] : [])]);
   S.focus.id = q[0]?.id || null;
@@ -6205,7 +6215,7 @@ function actionLabel(a) {
   return { add_subtasks: `+ ${a.items.length} step${a.items.length === 1 ? '' : 's'}`, set_due: `◷ Due → ${d}`, set_deadline: `⚑ Deadline → ${d}`,
     create_task: `+ Task: ${(a.text || '').slice(0, 40)}${d ? ` · ${d}` : ''}`, add_note: '✎ Add as note',
     timeblock: `⏱ Block ${a.start ? `${d} ${a.start.slice(11)}` : 'time'}`, open_task: 'Open task',
-    plan_day: '▤ Plan the day', run: `▶ Do it: ${(a.text || '').replace(/\s+/g, ' ').slice(0, 48)}${(a.text || '').length > 48 ? '…' : ''}`, drop_decision: '✕ Not a decision', decision_to: `→ Make it a ${a.text || 'task'}`,
+    plan_day: '▤ Plan the day', start_one: `▶ Start #1: ${(a.text || '').replace(/\s+/g, ' ').slice(0, 40)}${(a.text || '').length > 40 ? '…' : ''}`, run: `▶ Do it: ${(a.text || '').replace(/\s+/g, ' ').slice(0, 48)}${(a.text || '').length > 48 ? '…' : ''}`, drop_decision: '✕ Not a decision', decision_to: `→ Make it a ${a.text || 'task'}`,
     email: `✉ ${a.threadId ? 'Reply' : 'Email'} to ${(a.to || '').replace(/<.*>/, '').trim().slice(0, 28) || '…'}`, link_email: `✉ Link “${(a.subject || 'email').slice(0, 30)}”`,
     report: `⚑ Report ${a.kind === 'idea' ? 'idea' : 'bug'}: ${(a.text || '').replace(/\s+/g, ' ').slice(0, 40)}${(a.text || '').length > 40 ? '…' : ''}`,
     move_tasks: `◷ ${(a.taskIds || []).length} tasks → ${d}`,
@@ -6323,6 +6333,7 @@ async function runAgentAction(a, replyText = '') {
   const t = a.taskId && taskById(a.taskId);
   const need = () => { if (!t) throw new Error('task not found'); };
   if (a.type === 'plan_day') { closeChat(); location.hash = '#/plan'; return; }
+  if (a.type === 'start_one') { closeChat(); return startSprint(a.taskId); }
   if (a.type === 'weekly_report') { window.open(`/weekly-report.html?week=${encodeURIComponent(a.week || '')}`, '_blank'); return; }
   try {
     if (a.type === 'add_subtasks') { need(); await patch(t.id, { addSubtasks: a.items }); toast(`Added ${a.items.length} steps`); }
