@@ -172,6 +172,13 @@ a { color: inherit; }
 .back-link { display: none; }
 @media (max-width: 800px) { .page-h .back-link { display: block; flex-basis: 100%; order: -1; text-align: left; color: var(--accent-2); font-size: 16px; padding: 2px 0; margin-bottom: -6px; } } /* the phone has More instead of the slide-in menu */
 
+/* Breadcrumbs: the screens this one was opened from (app.js crumbsHtml) */
+.crumbs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+.crumbs a { color: var(--accent-2); text-decoration: none; }
+.crumbs a:hover { text-decoration: underline; }
+.crumbs .crumb-here { color: var(--muted); }
+@media (max-width: 800px) { .crumbs { font-size: 15px; } }
+
 /* Colours (Settings) */
 .pal-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .pal-sw { display: grid; justify-items: center; gap: 4px; padding: 6px 6px 4px; border-radius: 9px; border: 1px solid transparent; font-size: 11.5px; color: var(--ink-2); }

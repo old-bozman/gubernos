@@ -639,7 +639,7 @@ function renderMain() {
     head = `<h1>${VIEWS[S.view].title}</h1>`;
   }
   // phone: screens without a tab get a way back (Plan the day hides the tab bar for its Apply bar)
-  if (!['today', 'day', 'inbox', 'agent', 'more'].includes(S.view)) head = `<button class="back-link" data-act="back">‹ Back</button>${head}`;
+  if (!['today', 'day', 'inbox', 'agent', 'more'].includes(S.view) && !S.trail?.length) head = `<button class="back-link" data-act="back">‹ Back</button>${head}`;
   // AICODE-NOTE: header = title · view actions · search · menu, all flat siblings of .page-h so the phone layout can
   // put title+actions+menu on one row and give search its own full-width row (see .page-h in app.css).
   const acts = [
@@ -656,7 +656,7 @@ function renderMain() {
   ].join('');
   const wide = wideUI();
   if (wide) $('#tb-tools').innerHTML = acts;
-  let html = `<div class="page${S.view === 'today' ? ' has-cal' : ''}"><div class="page-h">${head}${wide ? '' : `<div class="tools">${acts}</div>
+  let html = `<div class="page${S.view === 'today' ? ' has-cal' : ''}">${crumbsHtml()}<div class="page-h">${head}${wide ? '' : `<div class="tools">${acts}</div>
     <div class="search-wrap"><svg class="search-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input class="search" id="search" type="search" autocomplete="off" placeholder="Search" aria-label="Search" value="${esc(S.q)}"><div class="search-res" id="search-res" hidden></div></div>`}</div>`;
   html += groupBar();
   if (S.view === 'today') html += `<div class="seg today-mode">${[['list', 'List'], ['day', 'Day']].map(([k, l]) => `<button data-act="today-mode" data-val="${k}" class="${(S.todayMode || 'list') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -4266,7 +4266,35 @@ function route() {
   if (S.view === 'week') { S.winTab = ['next', 'last'].includes(S.arg) ? S.arg : 'this'; S.winEdit = null; }
   render();
 }
-window.addEventListener('hashchange', () => { document.body.classList.remove('side-open', 'tabs-dim'); lastMainY = 0; S.winEdit = null; S.goalScrolled = null; S.topMenu = null; route(); });
+// AICODE-NOTE: breadcrumbs (2026-12-20 Alex: from the Weekly review into Decisions "I lose track of what I did before").
+// A link inside a screen (an <a href="#/…"> in #main or the drawer) carries that screen into S.trail; the sidebar, the tab
+// bar, shortcuts and anything else start a fresh trail. Going to a screen already in the trail (its crumb, ‹ Back, the
+// browser's back) cuts the trail there and puts back where that screen was scrolled. Drafts live in S (S.wrDraft…), so
+// they are still there. At most 5 crumbs.
+S.trail = [];
+const screenTitle = () => (S.view === 'project' ? proj(S.arg)?.title || S.arg : VIEWS[S.view]?.title || S.view);
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="#/"]');
+  S.navFrom = a && a.closest('#main, #drawer') ? { hash: location.hash || '#/today', title: screenTitle(), y: $('#main')?.scrollTop || 0 } : null;
+}, true);
+function trailStep() {
+  const here = location.hash || '#/today', from = S.navFrom; S.navFrom = null;
+  const i = S.trail.findIndex((c) => c.hash === here);
+  if (i >= 0) { const y = S.trail[i].y; S.trail = S.trail.slice(0, i); return y; }
+  S.trail = from && from.hash !== here ? [...S.trail, from].slice(-5) : [];
+  return 0;
+}
+function crumbsHtml() {
+  if (!S.trail?.length) return '';
+  return `<nav class="crumbs" aria-label="Back to">${S.trail.map((c) => `<a href="${esc(c.hash)}">${esc(c.title)}</a><span class="crumb-sep">›</span>`).join('')}<span class="crumb-here">${esc(screenTitle())}</span></nav>`;
+}
+window.addEventListener('hashchange', () => {
+  document.body.classList.remove('side-open', 'tabs-dim'); lastMainY = 0; S.winEdit = null; S.goalScrolled = null; S.topMenu = null;
+  const y = trailStep();
+  route();
+  const main = $('#main'); if (main) main.scrollTop = y;
+  if (y) setTimeout(() => { if (main && !main.scrollTop) main.scrollTop = y; }, 300); // a screen that loads its data first (Weekly review)
+});
 
 // A change made elsewhere (the vault, another device) while a field is being typed into waits until it's left: the
 // re-render took the field away, and the next keys ran as shortcuts (digits switch screens).
