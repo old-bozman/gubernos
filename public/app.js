@@ -1605,7 +1605,9 @@ function weeklyHtml() {
   const day = (d) => fromIso(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   // open tasks open in place; done ones (archived) are plain text
   const tl = (t) => (taskById(t.id) ? `<a href="#" data-act="wr-open" data-id="${esc(t.id)}">${inline(t.title)}</a>` : inline(t.title));
-  const step = (n, title, ok, inner) => `<section class="wr-step ${ok ? 'ok' : ''}"><div class="wr-h"><span class="wr-n">${ok ? '✓' : n}</span>${title}</div>${inner ? `<div class="wr-b">${inner}</div>` : ''}</section>`;
+  // a section's title opens its screen (2026-12-20 Alex); the screen shows "Weekly review ›" to come back
+  const TO = { 1: '#/week/last', 2: '#/inbox', 3: '#/today', 4: '#/waiting', 5: '#/agent', 6: '#/projects', 7: '#/decisions', 8: '#/upcoming', 9: '#/someday', 10: '#/week/next' };
+  const step = (n, title, ok, inner) => `<section class="wr-step ${ok ? 'ok' : ''}"><div class="wr-h"><span class="wr-n">${ok ? '✓' : n}</span>${TO[n] ? `<a class="wr-to" href="${TO[n]}">${title}</a>` : title}</div>${inner ? `<div class="wr-b">${inner}</div>` : ''}</section>`;
   const list = (xs, f, more = 6) => xs.length ? `<ul>${xs.slice(0, more).map((x) => `<li>${f(x)}</li>`).join('')}${xs.length > more ? `<li class="muted">+${xs.length - more} more</li>` : ''}</ul>` : '';
   const done = r.done.filter((t) => !t.dropped), dropped = r.done.length - done.length, byAgents = r.done.filter((t) => t.agent).length;
   const wins = r.wins ? `<ul class="wr-wins">${r.wins.map((x) => `<li class="${x.done ? 'done' : ''}">${x.done ? '✓' : '✗'} ${winText(x.text, x.auto)}${winAutoHtml(x.auto)}</li>`).join('')}</ul>` : '<p class="muted">No wins were set for this week.</p>';
