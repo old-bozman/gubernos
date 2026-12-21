@@ -51,7 +51,11 @@ AI, your way:
 Gubernos is inspired by David Allen's Getting Things Done®, Gabriele Oettingen's WOOP and Brian Johnson's Heroic. It is not affiliated with any of them.
 
 **Keywords (100)**
-tasks,to-do,habits,planner,productivity,agents,AI,markdown,obsidian,icloud,weekly review,focus,inbox
+gtd,getting,things,done,life,habit,tracker,obsidian,weekly,review,reflection,planner,agent,ai,goals
+
+For the next App Store version (approved by Alex 2026-12-21). Why: the search API showed Gubernos outside the top ~190 for 13 of
+the 14 previous keywords in the US and NL; only "personal os" from the subtitle ranked (#1 NL, #19 US). Single words combine with
+the name and subtitle into phrases (getting things done, life os, habit tracker, weekly review); narrow ones (woop, markdown) dropped.
 
 ## App Privacy ("nutrition label")
 
