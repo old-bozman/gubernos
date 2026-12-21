@@ -725,6 +725,11 @@ body.chat-on .ask-fab { background: var(--agent); color: #fff; border-color: var
 .chat { position: fixed; z-index: 55; right: 0; top: 0; bottom: 0; width: min(440px, 100vw); background: var(--bg); border-left: 1px solid var(--line);
   box-shadow: var(--shadow); display: flex; flex-direction: column; }
 .chat-grip { display: none; }
+/* the task card and the chat both open (2026-12-21: the chat sat on top of the card): the card moves left of the chat */
+@media (min-width: 900px) {
+  body.chat-on.drawer-open .drawer { right: 440px; width: min(520px, calc(100vw - 440px)); }
+}
+@media (min-width: 1720px) { body.chat-on.drawer-open .main { padding-right: 960px; } }
 .chat-h { display: flex; align-items: center; gap: 8px; padding: 10px 8px 10px 16px; border-bottom: 1px solid var(--line); }
 .chat-title { font-weight: 600; color: var(--agent); white-space: nowrap; }
 .chat-ctx { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-size: 12.5px; color: var(--ink-2); background: var(--hover); border-radius: 12px; padding: 3px 4px 3px 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

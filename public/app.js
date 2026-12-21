@@ -2859,7 +2859,18 @@ function evHtml(e) {
   return '';
 }
 
-function autosize(el) { if (!el) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+// An empty field keeps its natural height (rows); a field not laid out yet (0 wide: the morning brief's chat opened while the
+// iPhone app was coming up) isn't measured: its placeholder wrapped letter by letter and the chat's input stood 140 px tall
+// (2026-12-21). Coming back to the app measures the chat inputs again.
+function autosize(el) {
+  if (!el) return;
+  if (!el.value) { el.style.height = ''; return; }
+  if (!el.clientWidth) return;
+  el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px';
+}
+const resizeInputs = () => ['chat-in', 'tc-in'].forEach((id) => autosize(document.getElementById(id)));
+window.addEventListener('resize', resizeInputs);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(resizeInputs, 50); });
 
 // ---------- markdown (small, vault-aware) ----------
 function inline(s) {

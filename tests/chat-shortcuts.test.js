@@ -66,3 +66,35 @@ test('voice: an empty recorder → the meter’s copy is sent', { timeout: 90000
     assert.match(s.log(), /the meter's copy/);
   } finally { await page.close(); await s.stop(); }
 });
+
+// The chat's input stood 140 px tall on the iPhone (2026-12-21): the morning brief's chat was drawn before the page was
+// laid out, and the empty field was measured at no width. And on a computer the task card hid under the chat (same day).
+test('chat input keeps one line when drawn unlaid; the task card sits left of the chat', { timeout: 90000 }, async () => {
+  const s = await startServer();
+  let page = await openPage();
+  try {
+    const t = (await s.post('/api/tasks', { title: 'Renovate kids rooms', notes: 'blocks and glue' })).body;
+    await page.resize(392, 735, true);
+    await page.goto(`${s.url}/#/today`);
+    assert.ok(await page.waitFor('!!document.getElementById("ask") && /Today/.test(document.body.innerText)', 15000));
+    await page.eval('document.getElementById("chat").style.width = "0px"; document.getElementById("ask").click()');
+    assert.ok(await page.waitFor('!!document.getElementById("chat-in")'));
+    await page.eval('document.getElementById("chat").style.width = ""; window.dispatchEvent(new Event("resize"))');
+    const h = await page.eval('document.getElementById("chat-in").getBoundingClientRect().height');
+    assert.ok(h < 60, `the empty input is ${h}px tall`);
+    await page.close();
+
+    page = await openPage();
+    await page.resize(1025, 887);
+    await page.goto(`${s.url}/#/today`);
+    await page.waitFor('document.body.classList.contains("chat-on") || !!document.getElementById("ask")', 5000);
+    if (!await page.eval('document.body.classList.contains("chat-on")')) await page.eval('document.getElementById("ask").click()');
+    assert.ok(await page.waitFor('document.body.classList.contains("chat-on")'));
+    await page.eval(`location.hash = "#/task/${t.id}"`);
+    assert.ok(await page.waitFor('document.body.classList.contains("drawer-open") && document.body.classList.contains("chat-on")'));
+    await page.sleep(400);
+    const [d, c] = await page.eval('[document.getElementById("drawer"), document.getElementById("chat")].map((x) => { const r = x.getBoundingClientRect(); return [r.left, r.right]; })');
+    assert.ok(d[1] <= c[0] + 1, `the card (${d}) runs under the chat (${c})`);
+    assert.deepEqual(page.errors, []);
+  } finally { await page.close(); await s.stop(); }
+});
