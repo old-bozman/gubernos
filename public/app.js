@@ -562,7 +562,7 @@ function rowHtml(t, i, done) {
   return `<div class="row ${S.sel === i ? 'sel' : ''} ${S.openId === t.id ? 'open' : ''} ${done || pend ? 'is-done' : ''} ${t.dropped || pend?.drop ? 'is-dropped' : ''}" data-id="${t.id}" data-i="${i}">
     ${caret}<button class="check p-${t.priority} ${done || pend ? 'done' : ''}" data-act="${done ? 'reopen' : 'complete'}" title="${done ? 'Reopen' : pend ? 'Undo' : 'Complete'}"></button>
     <div class="row-main"><div class="row-title">${inline(t.title)}</div>
-    ${desc ? `<div class="row-desc">${esc(desc.replace(/[*`>]|\[\[|\]\]/g, '').slice(0, 140))}</div>` : ''}
+    ${desc ? `<div class="row-desc">${inline(desc.replace(/^\s*>\s*|\[\[|\]\]/g, '').slice(0, 400))}</div>` : ''}
     ${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}</div>${undo}</div>${subs}`;
 }
 
@@ -2884,7 +2884,14 @@ function inline(s) {
     .replace(/!?\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, alias) => (obsidianUrl(target) ? `<a class="wl" href="${obsidianUrl(target)}">${alias || target}</a>` : `<span class="wl">${alias || target}</span>`))
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/\[([^\]]+)\]\((#\/[\w/.%-]+)\)/g, '<a href="$2">$1</a>') // a screen of the app (the morning brief's tasks)
-    .replace(/(^|\s)(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+    // a bare link: after a space, "(" or ":", without the sentence's closing punctuation; shown short (site + path start)
+    .replace(/(^|[\s(:])(https?:\/\/[^\s<]+?)(?=[.,;:!?)\]]*(?:\s|<|$))/g, (_, pre, u) => `${pre}<a href="${u}" target="_blank" rel="noopener" title="${u}">${shortUrl(u)}</a>`);
+}
+function shortUrl(u) {
+  try {
+    const x = new URL(u.replace(/&amp;/g, '&')), p = decodeURIComponent(x.pathname + x.search).replace(/\/$/, '');
+    return esc(x.host.replace(/^www\./, '') + (p.length > 28 ? `${p.slice(0, 26)}…` : p));
+  } catch { return u; }
 }
 
 function md(src, interactive) {
@@ -3747,6 +3754,7 @@ function voiceCapture({ ctx, input, notes, onReset }) {
 document.addEventListener('click', async (e) => {
   const a = e.target.closest('[data-act], [data-set], [data-ck], .row, .subrow');
   if (!a) return;
+  if (a.classList.contains('row') && e.target.closest('a[href]')) return; // a link in a task's title or description opens the link, not the task
   const row = e.target.closest('.row');
   const id = row?.dataset.id || S.openId;
   const act = a.dataset.act;
