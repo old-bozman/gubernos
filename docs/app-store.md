@@ -57,6 +57,10 @@ For the next App Store version (approved by Alex 2026-12-21; New Year words adde
 the 14 previous keywords in the US and NL; only "personal os" from the subtitle ranked (#1 NL, #19 US). Single words combine with
 the name and subtitle into phrases (getting things done, life os, habit tracker, weekly review); narrow ones (woop, markdown) dropped.
 
+**Promotional text (170, changes without a version)**
+New Year, set 2026-12-21: New year, one #1 a day. Habits that know why, a 5-minute evening reflection, and an AI that plans around what matters. Free, no account.
+Before it (put back after the New Year): One working model of your life, run in daily, weekly and quarterly loops. Plain files in your own iCloud, AI on a free Gemini key or your own Mac. No account of ours.
+
 ## App Privacy ("nutrition label")
 
 Answer **Data Not Collected**. Why it holds: the developer has no server; the app sends data only to the user's own Mac (an
