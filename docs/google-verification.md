@@ -1,7 +1,11 @@
 # Google verification: the calendar only
 
-Gubernos' shared Google sign-in (the Desktop OAuth client in `deploy/google-client.json`) is unverified, so Google
-shows "hasn't verified this app" and lets at most 100 new users in. Since 2026-11-10 that client asks for the
+**Approved by Google on 2026-11-16** (email to the owner's Gmail; it names only `calendar.events`; the other two
+scopes are not mentioned).
+Changing the consent screen or adding a scope needs a new verification request.
+
+Before that, Gubernos' shared Google sign-in (the Desktop OAuth client in `deploy/google-client.json`) was unverified:
+Google showed "hasn't verified this app" and let at most 100 new users in. Since 2026-11-10 that client asks for the
 **calendar only** (lib/google.js): calendar scopes are *sensitive*, verified by Google for free, with no yearly
 security audit. Gmail and Drive are *restricted* (a paid security assessment every year), and Contacts mostly served
 mail, so they stay for people with their own Google client (docs/google.md) or `config.json` `"googleScopes"`.
@@ -10,7 +14,7 @@ Submitted from Google Cloud Console → Google Auth Platform, on the project tha
 
 ## 1. Before submitting (the owner)
 
-State on 2026-11-11: **submitted, under review.** Branding verified and published; Data access lists the three calendar
+State on 2026-11-11: submitted, under review. Branding verified and published; Data access lists the three calendar
 scopes with the calendar.events justification; demo video https://youtu.be/4QplY03rQLU (unlisted, on the test account's
 channel, recorded with the demo vault in a separate Chrome profile); the only OAuth client is the Desktop one in the
 video. Google answers by email to the project's developer contact (the owner's Gmail) and in Verification centre →
@@ -104,5 +108,7 @@ Use a demo Google account with a few made-up meetings, never real data.
 
 ## 6. After it is verified
 
-- privacy.html: drop the "hasn't verified / 100 people" line (section 3).
+Removed after the approval:
+
+- privacy.html, support.html (gubernos-site) and docs/google.md: the "hasn't verified / 100 people" lines.
 - The app: the "Google warns that it hasn't verified Gubernos" hint in Settings (public/app.js `googleNote`).
