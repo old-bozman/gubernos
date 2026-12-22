@@ -63,34 +63,14 @@ Before it (put back after the New Year): One working model of your life, run in 
 
 ## App Privacy ("nutrition label")
 
-**Data Not Collected doesn't hold** (checked against the code and Apple's page on 2026-12-22). Menu → Report bug / idea works in the
-iPhone app paired with a computer: the computer sends the report through relay.gubernos.app into the developer's private GitHub
-repository, where it stays until deleted (lib/feedback.js, relay/worker.js). Apple calls it collecting when data leaves the device
-and the developer can access it for longer than it takes to serve the request
-([App privacy details](https://developer.apple.com/app-store/app-privacy-details/)).
+The answer in App Store Connect is **Data Not Collected**; Alex decided on 2026-12-22 to leave it as it is. `PrivacyInfo.xcprivacy` in
+gubernos-ios lists no collected types either.
 
-Apple's "Optional disclosure" exception for feedback forms needs all of its conditions. Ours misses one for certain: the user's
-name or account name shown prominently in the form next to what is sent. The copy of the screen, attached by default, also
-isn't typed in by the user.
-
-Answer **Yes, we collect data**, and for each type: purpose **App Functionality** (Apple puts customer support there), **linked to
-the user: Yes** (reports carry an install id, and the text and the screen can name the person), **tracking: No**.
-
-| Type | What it is here |
-|---|---|
-| Customer Support | the report's text and the answers to it |
-| Photos or Videos | screenshots the user adds |
-| Other User Content | the copy of the screen (tasks, notes), the open task's title |
-| Health, Fitness | Apple Health numbers on that screen (sleep, steps, workouts…) |
-| Other Diagnostic Data | recent errors, device, app version, the phone's log if the user shares it |
-
-Not declared, and why:
-- **Notifications** pass through the relay to Apple and aren't stored or logged (relay/worker.js `push`, wrangler.toml observability off). Apple: data discarded after serving the request needn't be disclosed.
-- **The phone's connection to the computer** runs by default through a Cloudflare Tunnel in the developer's account. We don't store the traffic. Cloudflare may keep request data (IP addresses, page addresses): a grey area.
-- **AI on the user's own API key**: the phone calls the provider directly; no provider's code is in the app, and nothing comes to us.
-- **Crash reports** Apple passes on: Apple says it answers for what Apple collects, but also to declare data you collect *from* its services. A grey area; add Crash Data to be on the safe side.
-
-`PrivacyInfo.xcprivacy` in gubernos-ios (the app target) must list the same types. The answers can be changed in App Store Connect without a new version.
+What leaves the phone, and where it goes:
+- **Bug reports and ideas** the user sends from the app paired with a computer: that computer sends them through relay.gubernos.app into the developer's private GitHub repository, where they stay until deleted (lib/feedback.js, relay/worker.js).
+- **Notifications** from the computer pass through the relay to Apple and aren't stored or logged (relay/worker.js `push`, wrangler.toml observability off).
+- **The phone's connection to the computer** runs by default through a Cloudflare Tunnel in the developer's account. We don't store the traffic; Cloudflare may keep request data (IP addresses, page addresses).
+- **AI on the user's own API key**: the phone calls the provider directly; nothing comes to us.
 
 ## TestFlight
 
