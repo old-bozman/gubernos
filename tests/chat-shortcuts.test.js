@@ -87,7 +87,8 @@ test('chat input keeps one line when drawn unlaid; the task card sits left of th
     page = await openPage();
     await page.resize(1025, 887);
     await page.goto(`${s.url}/#/today`);
-    await page.waitFor('document.body.classList.contains("chat-on") || !!document.getElementById("ask")', 5000);
+    // the button is in index.html, there before the app listens to it: wait until Today is drawn, or the click is lost
+    assert.ok(await page.waitFor('!!document.getElementById("ask") && /Today/.test(document.body.innerText)', 15000));
     if (!await page.eval('document.body.classList.contains("chat-on")')) await page.eval('document.getElementById("ask").click()');
     assert.ok(await page.waitFor('document.body.classList.contains("chat-on")'));
     await page.eval(`location.hash = "#/task/${t.id}"`);
