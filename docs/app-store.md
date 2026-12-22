@@ -32,7 +32,7 @@ The model: the areas you are responsible for, your goals, promises, wishes and o
 
 Life loops: each morning you plan the day and pick the one result that makes it a win; habits frame the morning and the evening; at night you look back and choose tomorrow's #1. Days roll into the week (three wins and a weekly review), weeks into the quarter (focus, goals, decisions).
 
-Everything stays yours. Your system is a folder of plain Markdown files in your own iCloud: open it in Files, in Obsidian or in any editor. There is no account and no server of ours, and we collect nothing about you.
+Everything stays yours. Your system is a folder of plain Markdown files in your own iCloud: open it in Files, in Obsidian or in any editor. There is no account, no analytics and no tracking. The only thing of yours we keep is a bug report or idea you choose to send. If you pair the app with your computer, notifications from it pass through our relay, and by default the connection runs through Cloudflare under our account; we store neither.
 
 On the iPhone and Apple Watch:
 • Capture in a second: type, dictate, share a page from any app, or speak to your watch
@@ -63,17 +63,41 @@ Before it (put back after the New Year): One working model of your life, run in 
 
 ## App Privacy ("nutrition label")
 
-Answer **Data Not Collected**. Why it holds: the developer has no server; the app sends data only to the user's own Mac (an
-address they enter, served over HTTPS by Tailscale on that Mac; only devices paired with it get in) and Apple's iCloud and APNs; Apple Health values are written into the user's own files.
-Bug reports become GitHub issues posted by the user from their own Mac with their own GitHub account (optional, user-initiated,
-from the Mac app, not the iOS app). TestFlight crash logs are Apple's and don't count. Matches `PrivacyInfo.xcprivacy` (no collected data types, no tracking).
+**Data Not Collected doesn't hold** (checked against the code and Apple's page on 2026-12-22). Menu → Report bug / idea works in the
+iPhone app paired with a computer: the computer sends the report through relay.gubernos.app into the developer's private GitHub
+repository, where it stays until deleted (lib/feedback.js, relay/worker.js). Apple calls it collecting when data leaves the device
+and the developer can access it for longer than it takes to serve the request
+([App privacy details](https://developer.apple.com/app-store/app-privacy-details/)).
+
+Apple's "Optional disclosure" exception for feedback forms needs all of its conditions. Ours misses one for certain: the user's
+name or account name shown prominently in the form next to what is sent. The copy of the screen, attached by default, also
+isn't typed in by the user.
+
+Answer **Yes, we collect data**, and for each type: purpose **App Functionality** (Apple puts customer support there), **linked to
+the user: Yes** (reports carry an install id, and the text and the screen can name the person), **tracking: No**.
+
+| Type | What it is here |
+|---|---|
+| Customer Support | the report's text and the answers to it |
+| Photos or Videos | screenshots the user adds |
+| Other User Content | the copy of the screen (tasks, notes), the open task's title |
+| Health, Fitness | Apple Health numbers on that screen (sleep, steps, workouts…) |
+| Other Diagnostic Data | recent errors, device, app version, the phone's log if the user shares it |
+
+Not declared, and why:
+- **Notifications** pass through the relay to Apple and aren't stored or logged (relay/worker.js `push`, wrangler.toml observability off). Apple: data discarded after serving the request needn't be disclosed.
+- **The phone's connection to the computer** runs by default through a Cloudflare Tunnel in the developer's account. We don't store the traffic. Cloudflare may keep request data (IP addresses, page addresses): a grey area.
+- **AI on the user's own API key**: the phone calls the provider directly; no provider's code is in the app, and nothing comes to us.
+- **Crash reports** Apple passes on: Apple says it answers for what Apple collects, but also to declare data you collect *from* its services. A grey area; add Crash Data to be on the safe side.
+
+`PrivacyInfo.xcprivacy` in gubernos-ios (the app target) must list the same types. The answers can be changed in App Store Connect without a new version.
 
 ## TestFlight
 
 **Beta App Description** (set through the API, last on 2026-11-19)
 Gubernos is a personal operating system: one working model of your life, steered day by day. The areas you are responsible for, your goals, promises and open decisions, the projects that move them, and today at the centre, run in daily, weekly and quarterly loops.
 
-Everything is plain Markdown files in your own iCloud: there is no account and no server of ours. The iPhone app works on its own: add your own API key (free from Google Gemini, or Anthropic or OpenAI) for the setup talk, the chat, next steps and voice, or start without AI. With Gubernos for Mac (free, open source: github.com/old-bozman/gubernos) you also get AI agents on your own Claude, ChatGPT or Gemini plan and calendar planning. More → How it works in the app shows the whole idea.
+Everything is plain Markdown files in your own iCloud, with no account to create. The iPhone app works on its own: add your own API key (free from Google Gemini, or Anthropic or OpenAI) for the setup talk, the chat, next steps and voice, or start without AI. With Gubernos for Mac (free, open source: github.com/old-bozman/gubernos) you also get AI agents on your own Claude, ChatGPT or Gemini plan and calendar planning. More → How it works in the app shows the whole idea.
 
 **Feedback email:** hello@gubernos.app
 
@@ -84,19 +108,21 @@ Start on this iPhone (or pick your existing folder) and pick how it gets its AI 
 
 Sign-in: **not required** (no account exists). Set through the API on 2026-11-19; Alex adds the test key (a free Gemini key on a separate Google account) at the end himself.
 
-> Gubernos needs no account and no server of ours. To try it without a Mac:
+> Gubernos needs no account. On the iPhone alone it uses no server of ours. To try it without a Mac:
 > 1. Launch → "Start on this iPhone" → in the file picker, iCloud Drive → New Folder → choose it. A starter system (folders, templates) is created there, and the setup screen asks how Gubernos gets its AI.
 > 2. AI on the phone: tap "Add your API key" (or later: Settings → This iPhone → AI API key) → paste the test key below → the app shows what goes to Google and asks permission → "Allow and save". Then the setup talk, the chat on a task (✦), next steps, inbox suggestions and voice into tasks work.
 >    Or tap "Start without AI": everything else works, and the AI features say "This needs AI: add an API key in Settings → This iPhone" — that's expected, not an error.
 > 3. Today → + Add task (or the mic button) → e.g. "Call the dentist tomorrow 10:00" → a task with a reminder.
-> 4. The Protocol screen → + New habit (e.g. "10,000 steps", from Apple Health: permission asked then) → tap it to check it off.
+> 4. The Protocol screen → + New habit (e.g. "10,000 steps") → tap it to check it off. Filling habits in from Apple Health, and its permission request, need the companion Mac app.
 > 5. Widgets: "Add to Gubernos", "Habits", "Protocol". Siri: "Add to Gubernos".
 > 
-> Agents, calendar planning and the morning brief need the companion Mac app (free, open source: github.com/old-bozman/gubernos), which runs on the user's own Mac; the iPhone connects to it over HTTPS (Tailscale on the user's Mac gives it the address) after pairing with a code the Mac shows; only paired devices get in.
+> Agents, calendar planning and the morning brief need the companion Mac app (free, open source: github.com/old-bozman/gubernos), which runs on the user's own Mac; the iPhone connects to it over HTTPS after pairing with a code the Mac shows; only paired devices get in. By default the address is a Cloudflare Tunnel in our Cloudflare account (HTTPS ends at Cloudflare; we don't store the traffic); the user can choose Tailscale instead.
 > 
-> Third-party AI (5.1.2(i)): before a key is saved, the app says which data goes to which provider, under the user's own key and that provider's terms, and asks for explicit permission. Nothing goes to us. The key stays in the iPhone's Keychain.
+> Our relay (relay.gubernos.app), only with the companion app: it signs the Mac's notifications for Apple Push and passes them on without storing them, creates the tunnel address, and carries bug reports. Menu → Report bug / idea sends the user's text, device details and recent errors, plus the phone's log if they share it, and, unless they untick "Send screenshots", a copy of the screen and the screenshots they add. We keep reports in a private repository to fix the app, and an AI agent (Claude, by Anthropic) reads them; the form says so before sending.
 > 
-> HealthKit: read steps, active energy, water, daylight, mindful minutes, workouts, sleep (to tick off the user's habits); write mindful minutes from the app's meditation timer. Nothing leaves the user's devices and iCloud folder.
+> Third-party AI (5.1.2(i)): before a key is saved, the app says which data goes to which provider, under the user's own key and that provider's terms, and asks for explicit permission. None of it goes to us. The key stays in the iPhone's Keychain.
+> 
+> HealthKit: read steps, active energy, water, daylight, mindful minutes, workouts, sleep (to tick off the user's habits); write mindful minutes from the app's meditation timer. Daily totals go into the user's own folder on their Mac (in iCloud only if they put the folder there), over the connection above. They reach us only if they are on the screen in a bug report sent with "Send screenshots" ticked. Never used for advertising.
 > 
 > Test key (Google Gemini, free tier): <the key>
 
