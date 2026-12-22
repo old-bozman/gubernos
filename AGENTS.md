@@ -83,6 +83,7 @@ there; `data` and `.venv` are symlinks into this checkout), not from this folder
   renders with no error, desktop and phone width; add a new screen to its list). A change to what an install relies on
   gets a test there. `tests/helpers.js` `startServer()` gives a throwaway server, `tests/chrome.js` `openPage()` a browser.
   A test that imports `lib/` starts with `import './vault-env.js'` (a throwaway vault: without one `lib/config.js` exits, or takes the owner's).
+  GitHub Actions runs the same on Linux for every push to `dev` and every pull request (`.github/workflows/test.yml`).
   A new test isn't done until it has been seen failing on a deliberately broken app.
 - **Never test writes against the real vault.** Quickest: `scripts/test-server.sh start [port]` (a fresh copy in a temp dir, its own
   data dir, no notifier; prints the URL and the copy's path) and `scripts/test-server.sh stop [port]`. By hand: copy it: `cp -R "<vault>" ~/dev/.gubernos-testvault` and run a second
