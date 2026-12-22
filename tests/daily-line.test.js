@@ -1,5 +1,6 @@
 // The evening "Plan:" line follows the plan's marks: a #1 ticked after the line was written read "#1 ✗" for good
 // (2026-11-07, -10-18, -11-08 in Alex's vault), also in the morning brief.
+import './vault-env.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parsePlan, formatPlan } from '../lib/daily.js';

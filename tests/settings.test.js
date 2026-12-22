@@ -1,5 +1,6 @@
 // Settings: each setting where it applies — this device, you (every device), your Mac. 2026-11-05 Alex: "the settings got
 // very complicated again… and on the iPhone and the server they should differ; now they're the same, it looks odd."
+import './vault-env.js';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

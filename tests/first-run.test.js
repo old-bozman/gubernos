@@ -4,6 +4,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,7 +12,7 @@ import { ROOT } from './helpers.js';
 import { openPage } from './chrome.js';
 
 const freePort = () => new Promise((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
-let child, page, d, home, base, link;
+let child, page, d, home, base, link, appStub;
 before(async () => {
   d = fs.mkdtempSync(path.join(os.tmpdir(), 'gubernos-first-'));
   home = path.join(d, 'home'); fs.mkdirSync(home);
@@ -22,15 +23,18 @@ before(async () => {
   // a copy of the app, so npm ci and setup touch nothing here
   const app = path.join(d, 'app');
   fs.cpSync(ROOT, app, { recursive: true, filter: (f) => !/\/(node_modules|data|\.git|\.venv|\.runs)(\/|$)|server\.log$/.test(f.slice(ROOT.length)) });
+  // where the page goes at the end: a stand-in for the app on a port of its own (the default one is the owner's, or nobody's)
+  appStub = http.createServer((_, res) => res.end('the app')).listen(0, '127.0.0.1');
+  await new Promise((r) => appStub.once('listening', r));
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, [path.join(app, 'scripts/first-run.mjs'), '--port', String(port), '--no-open'], {
-    env: { ...process.env, HOME: home, PATH: '/usr/bin:/bin', GUBERNOS_NO_LAUNCHD: '1', GUBERNOS_LAUNCH_AGENTS: path.join(d, 'agents'), GUBERNOS_FIRST_RUN_ARGS: '--no-launchd' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    env: { ...process.env, HOME: home, PATH: '/usr/bin:/bin', GUBERNOS_NO_LAUNCHD: '1', GUBERNOS_LAUNCH_AGENTS: path.join(d, 'agents'), GUBERNOS_FIRST_RUN_ARGS: `--no-launchd --port ${appStub.address().port}` }, stdio: ['ignore', 'pipe', 'pipe'] });
   process.once('exit', () => child.kill('SIGKILL'));
   link = await new Promise((resolve, reject) => { let o = ''; child.stdout.on('data', (x) => { o += x; const m = o.match(/first run: (\S+)/); if (m) resolve(m[1]); }); child.once('exit', () => reject(new Error('first-run exited'))); setTimeout(() => reject(new Error('no link')), 8000); });
   page = await openPage();
 }, { timeout: 60000 });
-after(async () => { child?.kill(); try { await page?.close(); } finally { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } });
+after(async () => { child?.kill(); appStub?.close(); appStub?.closeAllConnections(); try { await page?.close(); } finally { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } });
 
 test('the page\'s link is kept for this user only, while it runs', () => {
   const f = path.join(home, '.gubernos/first-run-link');
@@ -61,7 +65,7 @@ test('filled in the browser, it sets everything up and hands over to the intervi
   assert.equal(await page.eval('document.querySelectorAll("input[name=folder]").length'), 1); // no iCloud here: only the Mac
   assert.ok(await page.eval('document.querySelector("#awake").checked'), 'keep awake is offered on by default: nearly everyone connects a phone next');
   await page.eval('document.querySelector("#name").value = "Sam"; document.querySelector("#language").value = "Dutch"; document.querySelector("#go").click()');
-  // the page moves to the app (not running in this test: --no-launchd), so look at what's on disk
+  // the page moves to the app (a stand-in here); the rest is on disk
   const cfg = path.join(home, '.config/gubernos/config.json');
   for (let i = 0; i < 900 && !(fs.existsSync(cfg) && (await page.eval('location.href').catch(() => '')).includes('#/onboard')); i++) await page.sleep(100);
   assert.ok(fs.existsSync(cfg), `no config: ${await page.eval('document.querySelector("#status")?.innerText + document.querySelector("#log")?.innerText').catch(() => '')}`);
@@ -69,7 +73,7 @@ test('filled in the browser, it sets everything up and hands over to the intervi
   assert.equal(fs.realpathSync(vault), fs.realpathSync(path.join(home, 'Gubernos')));
   const profile = fs.readFileSync(path.join(vault, 'profile.md'), 'utf8');
   assert.match(profile, /Sam/); assert.match(profile, /Dutch/);
-  assert.match(await page.eval('location.href'), /:4747\/#\/onboard$/);
+  assert.equal(await page.eval('location.href'), `http://127.0.0.1:${appStub.address().port}/#/onboard`);
 });
 
 test('giving up on signing in reads as words, not the model tool\'s output', { timeout: 60000 }, async () => {
