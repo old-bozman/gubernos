@@ -139,9 +139,9 @@ for it: ▶ Queue (or a bug report) sets `assigned: agent, agent: dev, agent_sta
   above); do it — test on a vault copy, `npm test`, commit, blind review, push to `dev`, release (`scripts/release.sh`), restart the service, rebuild the iPhone app when public/, local/
   or lib/ changed; then hand it back as above (log line + `agent_state: review`, or `blocked` with the question). A
   product choice the task doesn't settle → blocked with the question, before building.
-- It also prints pull requests labelled `local-check`: a cloud session's hand-over (`gtd-app` is this session). Take the label off
-  when you start, do the steps in `## Проверка для gtd-app`, and answer with a comment on the pull request: "ок <commit>", or what
-  failed and how to see it. Don't merge it, the cloud session does. In gubernos-site ask the owner, then merge it yourself.
+- It also prints pull requests labelled `local-check`: a cloud session's hand-over (`gtd-app` is this session). Do the steps in
+  `## Проверка для gtd-app`, answer with a comment on the pull request ("ок <commit>", or what failed and how to see it), only then take
+  the label off, and only then start the watcher again: a check cut off by a restart is printed again, not lost. Don't merge it, the cloud session does. In gubernos-site ask the owner, then merge it yourself.
 - The owner's ongoing conversation comes first: take the queue between turns, not in the middle of their request.
 - The fallback: every Claude Code restart (updates) kills the session's watcher, and the session then sleeps until the
   owner writes. On the developer's Mac launchd runs `scripts/dev-fallback.mjs` every 10 minutes (`scripts/dev-watch.plist`,

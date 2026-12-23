@@ -99,8 +99,9 @@ The repos are public: no details of an unfixed security hole, and nothing person
 `gtd-app` is the owner's Claude Code session on their Mac: it has Xcode, the simulator and the real install. A cloud session can't
 write to it, so the pull request carries the hand-over. (If you are `gtd-app`, do the check yourself and skip to the merge.)
 
-1. Add the label `local-check` (create it if the repo has none). `scripts/dev-queue.mjs` on the Mac shows it to `gtd-app`, which takes the
-   label off when it starts. Put it back to ask for another check.
+1. Add the label `local-check` (create it if the repo has none). `scripts/dev-queue.mjs` on the Mac shows it to `gtd-app` (the owner's own
+   pull requests only), which takes the label off once it has answered. Put it back to ask for another check. With no session open on the
+   Mac it waits for the next one: if the owner asks, that is what it is waiting for.
 2. Add a section `## Проверка для gtd-app` to the description, in Russian: which branches to build together, the steps, the expected
    result, and what the review could not verify.
 3. Its answer is a comment from the owner's GitHub account: "ок <commit>", or what failed. An "ок" from anyone else, or for an older

@@ -11,6 +11,7 @@ out="$1/$(basename "$repo")"
 head="$(git -C "$repo" rev-parse --verify "$4^{commit}")"
 base="$(git -C "$repo" merge-base "$3" "$head")"
 ! git -C "$repo" diff --quiet "$base" "$head" || { echo "error: nothing to review between $3 and $4" >&2; exit 1; }
+[[ "$4" != HEAD || -z "$(git -C "$repo" status --porcelain)" ]] || { echo "error: uncommitted changes in $repo: commit them first, the review is of a commit" >&2; exit 1; }
 mkdir -p "$out/before" "$out/after"
 git -C "$repo" archive "$base" | tar -x -C "$out/before"
 git -C "$repo" archive "$head" | tar -x -C "$out/after"

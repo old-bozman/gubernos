@@ -12,7 +12,7 @@ import { promisify } from 'node:util';
 import { PORT } from '../lib/config.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const BEAT = path.join(ROOT, 'data', 'dev-session.json');
+const BEAT = path.join(process.env.DEV_FALLBACK_DATA || path.join(ROOT, 'data'), 'dev-session.json'); // a test points it elsewhere
 const once = process.argv.includes('--now');
 const REPOS = ['gubernos', 'gubernos-ios', 'gubernos-site'].map((r) => `old-bozman/${r}`);
 const PRS_EVERY = 5 * 60_000;
@@ -25,12 +25,14 @@ async function queued() {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
+// The label is the state: it comes off after the answer, so a check cut off by a restart is printed again. Only the owner's
+// own pull requests: the steps in the description are run on this Mac, and anyone can open one in a public repo.
 // a repo that can't be read (no network, gh signed out) is said and skipped: the tasks still come
 async function localChecks() {
   const found = await Promise.all(REPOS.map(async (repo) => {
     try {
       const { stdout } = await promisify(execFile)('gh', ['api', `repos/${repo}/issues?labels=local-check&state=open`], { timeout: 30_000 });
-      return JSON.parse(stdout).filter((i) => i.pull_request).map((i) => `${i.html_url} | ${i.title} [local-check]`);
+      return JSON.parse(stdout).filter((i) => i.pull_request && i.author_association === 'OWNER').map((i) => `${i.html_url} | ${i.title} [local-check]`);
     } catch (e) { console.error(`${repo}: pull requests not read: ${e.message.split('\n')[0]}`); return []; }
   }));
   return found.flat();
