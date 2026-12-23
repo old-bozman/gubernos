@@ -77,6 +77,14 @@ window.gubernosMockBridge = { call: async (m) => {
   if (m.op === 'claude' || m.op === 'openai' || m.op === 'gemini') { const r = await fetch('/' + m.op, { method: 'POST', body: m.body }); const t = await r.text(); if (!r.ok) throw new Error(t || m.op + ' failed'); return t; }
   if (m.op === 'native') { const v = localStorage.getItem('gubernos-mock-vendor') || 'anthropic'; const mac = localStorage.getItem('gubernos-mock-mac') || ''; return v === 'none' ? { mac, claudeKey: false, keyVendor: '' } : { mac, claudeKey: true, keyVendor: v }; } // which key and Mac a test's phone has
   window.gubernosWrites.push(m);
+  // the queue for the Mac (gubernos-ios Gubernos/Outbox.swift): the page adds and settles, the shell adds too
+  if (['queue', 'queued', 'settleQueue'].includes(m.op)) {
+    const d = JSON.parse(localStorage.getItem('gubernos-data') || '{}'), have = JSON.parse(d['outbox.json'] || '[]');
+    if (m.op === 'queued') return have;
+    d['outbox.json'] = JSON.stringify(m.op === 'queue' ? [...have, ...m.items] : [...m.keep, ...have.slice(m.count)]);
+    localStorage.setItem('gubernos-data', JSON.stringify(d));
+    return { ok: true };
+  }
   if (m.op === 'write' && m.path.startsWith('/data/')) { const d = JSON.parse(localStorage.getItem('gubernos-data') || '{}'); d[m.path.slice(6)] = m.text; localStorage.setItem('gubernos-data', JSON.stringify(d)); }
   return { ok: true };
 } };\n`);

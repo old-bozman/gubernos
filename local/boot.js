@@ -10,6 +10,9 @@
 //   {op: 'refresh', since: ms}          → {files: {relPath: {text, mtime}} changed since, paths: [every vault .md now]}
 //   {op: 'write', path, text, created}  → {ok: true}   path is /vault/… or /data/… (the shell maps them to disk)
 //   {op: 'move', from, to}              → {ok: true}   /vault paths (completing → 80_archive/)
+//   {op: 'queue', items: [change]}      → {ok: true}   added to the queue for the Mac (data/outbox.json; the shell adds to it too)
+//   {op: 'queued'}                      → [change…]    the queue now
+//   {op: 'settleQueue', count, keep}    → {ok: true}   its first `count` changes are dealt with; `keep` of them stay
 //   {op: 'listen', free} / 'listenMode' / 'listenStop' / 'listenCancel' → voice on the phone; text comes via window.gubernosSpeech
 //   {op: 'claude', body, timeoutMs}     → a Claude API response (body and reply: JSON text): the shell sends it with the key from the iPhone's Keychain
 //                                          (local/llm.js); the chat, ✦ steps and inbox triage work without the Mac
@@ -52,8 +55,11 @@ const serial = (msg) => { const pr = chain.then(() => attempt(msg)); chain = pr.
 // the Mac merges it into its current file. (2026-10-12: a Mac that slept through the morning kept its old copy of the day,
 // wrote Health values over it at 13:58, and iCloud dropped the morning's check-ins made on the phone.) Other files are
 // written only if the phone has their latest version (the shell checks; base = the version this edit was made on).
-vfs.onWrite = (p, text, created, base) => (p.startsWith('/vault/50_reviews/daily/')
-  ? Promise.reject(new Error('the day’s file is written by the Mac (several writers)'))
+// On this iPhone alone there is no Mac to merge it: the phone is the day's writer and saves it like any other file
+// (2026-12-23: check-ins, #1 and the plan stayed in the queue for ever, never in the owner's files).
+const DAY_IS_MACS = 'the day’s file is written by the Mac (several writers)';
+vfs.onWrite = (p, text, created, base) => (!alone && p.startsWith('/vault/50_reviews/daily/')
+  ? Promise.reject(new Error(DAY_IS_MACS))
   : serial({ op: 'write', path: p, text, created, base }));
 vfs.onMove = (from, to) => serial({ op: 'move', from, to });
 // files changed elsewhere (the Mac, Obsidian, an agent) since the last look: before every change, and on reads older than 15 s
@@ -99,13 +105,21 @@ if (claude) {
 // Changes go straight to the phone's iCloud copy (the shim writes; this refreshes first so the change applies to the
 // fresh files). If the shell can't write, the request waits in /data/outbox.json and is sent to the Mac when it is
 // back (gubernos-ios Gubernos/Outbox.swift). On each start, still-waiting requests are re-applied to this in-memory copy.
-const fs = (await import('/local/shims/fs.js')).default;
+// AICODE-NOTE: the queue has two writers: this page, and the shell (a notification's Done, the watch, a widget, Siri) while
+// the page is open. So the page only ever adds to it or settles what it has read; it never writes the file whole
+// (2026-12-23: a Done from a notification was lost at the page's next change).
 let outbox = [];
 try { outbox = JSON.parse(boot.data?.['outbox.json'] || '[]'); } catch { outbox = []; }
-const saveOutbox = () => fs.writeFileSync('/data/outbox.json', JSON.stringify(outbox));
+const { clock } = await import('/lib/clock.js');
+const opKey = (op) => [op.at, op.method, op.url, op.body].join(' ');
+const known = new Set(outbox.map(opKey)); // the queued changes this page already shows
+// (an app from before the queue ops only takes the whole file)
+const queueOp = (msg, whole) => bridge.call(msg).catch(() => bridge.call({ op: 'write', path: '/data/outbox.json', text: JSON.stringify(whole) }))
+  .catch((e) => console.error('[local] queue', e?.message || e));
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-async function handle(method, url, body, { replay = false } = {}) {
+// replay: a queued request again: 'memory' (only this copy; the Mac gets it from the queue) or 'direct' (to the files), at = when it was made
+async function handle(method, url, body, { replay = null, at = null } = {}) {
   const u = new URL(url, location.href);
   const r = routes.find((x) => x.method === method && x.re.test(u.pathname));
   if (!r) return json(503, { error: NEEDS });
@@ -113,19 +127,25 @@ async function handle(method, url, body, { replay = false } = {}) {
   try {
     if (change && !replay) await refresh();
     else if (!change && Date.now() - lastSync > 15000) await refresh();
-    vfs.mode = replay ? 'memory' : 'direct';
+    vfs.mode = replay === 'memory' ? 'memory' : 'direct';
     const writes = vfs.capture = [];
     let out;
     const input = body ? JSON.parse(body) : {};
-    try { out = r.handler(routeParams(r.re.exec(u.pathname).groups), Object.fromEntries(u.searchParams), input); } finally { vfs.mode = 'direct'; vfs.capture = null; }
+    clock.at = () => at;
+    try { out = r.handler(routeParams(r.re.exec(u.pathname).groups), Object.fromEntries(u.searchParams), input); } finally { vfs.mode = 'direct'; vfs.capture = null; clock.at = () => null; }
     out = await out;
     if (u.pathname === '/api/chat') Llm?.trace('chat answered', `writes=${writes.length}`);
-    if (change && !replay && writes.length) {
+    if (change && replay !== 'memory' && writes.length) {
       const why = (await Promise.allSettled(writes)).filter((x) => x.status === 'rejected').map((x) => String(x.reason?.message || x.reason)).join('; ');
       // the reason goes with it: the Mac logs it when the queue arrives (server.log "[offline]"). The body is the one the
       // route ended with: a route that made something on the phone writes it in (#1's new task → its link), so the Mac
       // links the same task instead of making it again.
-      if (why && !/^\/api\/(settings|pomodoros)/.test(u.pathname)) { outbox.push({ method, url: u.pathname + u.search, body: body ? JSON.stringify(input) : null, at: new Date().toISOString(), why: why.slice(0, 500) }); saveOutbox(); badge(); }
+      if (why && replay) return json(503, { error: why }); // still can't be saved: it stays in the queue (settle)
+      if (why && !/^\/api\/(settings|pomodoros)/.test(u.pathname)) {
+        const op = { method, url: u.pathname + u.search, body: body ? JSON.stringify(input) : null, at: new Date().toISOString(), why: why.slice(0, 500) };
+        outbox.push(op); known.add(opKey(op)); badge();
+        await queueOp({ op: 'queue', items: [op] }, outbox);
+      }
     }
     if (u.pathname === '/api/chat') Llm?.trace('chat returned');
     return json(200, out ?? { ok: true });
@@ -135,7 +155,41 @@ async function handle(method, url, body, { replay = false } = {}) {
     return json(e.status || 500, { error: e.message });
   }
 }
-for (const op of outbox) await handle(op.method, op.url, op.body, { replay: true }); // the edits waiting for the Mac, back on this copy
+// the changes waiting for the Mac, back on this copy; on this iPhone alone nothing will come for them, so they go into the files
+const replay = (ops, mode) => ops.reduce((p, op) => p.then(async (out) => [...out, await handle(op.method, op.url, op.body, { replay: mode, at: op.at })]), Promise.resolve([]));
+// a change whose every other file was saved when it was made, only the day's wasn't: again it would make a second task.
+// Check-ins, #1, the plan and the reflection say the same thing twice without harm, and the day's file is all they are about.
+const daysOnly = (op) => String(op.why || '').split('; ').every((w) => w === DAY_IS_MACS) && !/^\/api\/(habits|day|reflection)\b/.test(op.url);
+// ops → into the files; earlier: those before them in the queue, already tried since the start. Returns what still waits.
+async function settle(ops, earlier = []) {
+  const todo = ops.filter((op) => !daysOnly(op)), keep = [...earlier];
+  const done = await replay(todo, 'direct');
+  for (const [i, op] of todo.entries()) {
+    const code = done[i].status, tries = (op.tries || 0) + (boot.pending ? 0 : 1);
+    if (code < 300) continue;
+    // 5xx: not saved, or it needs a Mac; 404: maybe a file iCloud hasn't brought yet, so a few more starts; else it can't be done
+    if (code >= 500) keep.push(op);
+    else if (code === 404 && tries < 4) keep.push({ ...op, tries });
+    else console.warn('[local] a queued change can’t be done:', op.method, op.url, code);
+  }
+  await queueOp({ op: 'settleQueue', count: earlier.length + ops.length, keep }, keep);
+  return keep;
+}
+if (!alone) await replay(outbox, 'memory');
+else if (outbox.length) outbox = await settle(outbox);
+// the shell queued something while the page is open (a notification's button, the watch, a widget): show it here too
+let adopting = Promise.resolve();
+const adopt = () => (adopting = adopting.then(async () => {
+  const now = await bridge.call({ op: 'queued' }), fresh = now.filter((op) => !known.has(opKey(op)));
+  if (!fresh.length) return;
+  for (const op of fresh) known.add(opKey(op));
+  if (alone) await settle(fresh, now.filter((op) => !fresh.includes(op)));
+  else { outbox.push(...fresh); await replay(fresh, 'memory'); }
+  badge();
+  dispatchEvent(new Event('gubernos-changed')); // app.js reads its data again
+}).catch((e) => console.warn('[local] queue', e?.message || e)));
+window.gubernosQueueChanged = adopt; // the shell calls it (gubernos-ios Gubernos/Outbox.swift)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) adopt(); });
 const realFetch = window.fetch.bind(window);
 window.fetch = (input, init = {}) => {
   const url = typeof input === 'string' ? input : input.url;

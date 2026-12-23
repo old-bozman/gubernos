@@ -4345,6 +4345,7 @@ document.addEventListener('visibilitychange', () => {
   load().then(() => { if (S.openId) renderDrawer(true); }).catch(() => {});
   if (Date.now() - hiddenAt > 60e3) S.planInfoAt = 0; // free time has moved on too
 });
+window.addEventListener('gubernos-changed', () => load().then(() => { if (S.openId) renderDrawer(true); }).catch(() => {})); // the iPhone offline: a notification's button changed something (local/boot.js)
 window.addEventListener('pageshow', (e) => { if (e.persisted) load(); }); // back-forward cache (Safari)
 
 // ---------- notifications (Web Push; on iPhone only from the home-screen app) ----------
