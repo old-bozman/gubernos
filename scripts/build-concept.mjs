@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The explainer (public/concept.js) for the places outside the app: the site's "What is a personal OS" section (the
 // gubernos.app repository, old-bozman/gubernos-site, checked out next to this one or at GUBERNOS_SITE: index.html between
-// the concept markers, its styles in concept.css — commit and push there, a push publishes) and the README's pictures
+// the concept markers, its styles in concept.css — a pull request there; merging publishes, gtd-app does it once the owner agrees) and the README's pictures
 // (docs/img/concept-wheel-*.svg, docs/img/concept-loops-*.svg). Run after changing concept.js, then commit.
 import fs from 'node:fs';
 import path from 'node:path';

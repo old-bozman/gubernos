@@ -74,7 +74,7 @@ People install and update from `main` (install.sh, update.sh, the SETUP.md link)
 push): `.claude/skills/blind-review/SKILL.md`. A new agent on the most capable model gets the task and the code, not the author's
 explanations. Two rounds at most; warnings may go in, bugs may not. After it a cloud session hands the pull request to `gtd-app`, the owner's
 session on their Mac (label `local-check`, section `## Проверка для gtd-app`), and merges only after its "ок". The simulator runs there, not
-on GitHub Actions. gubernos-site is released by `gtd-app` once the owner agrees, never merged from the cloud.
+on GitHub Actions. gubernos-site is released by `gtd-app` once the owner agrees: the cloud never merges it or pushes to its `main`.
 
 People's installs live in `~/.gubernos/app`, older ones in `~/gubernos`; their files are in `~/Gubernos` by default. Never put the app at a path that differs from the vault only by case: macOS treats them as one folder, and an update deletes whatever in the app's folder isn't in the repo.
 
@@ -139,6 +139,9 @@ for it: ▶ Queue (or a bug report) sets `assigned: agent, agent: dev, agent_sta
   above); do it — test on a vault copy, `npm test`, commit, blind review, push to `dev`, release (`scripts/release.sh`), restart the service, rebuild the iPhone app when public/, local/
   or lib/ changed; then hand it back as above (log line + `agent_state: review`, or `blocked` with the question). A
   product choice the task doesn't settle → blocked with the question, before building.
+- It also prints pull requests labelled `local-check`: a cloud session's hand-over (`gtd-app` is this session). Take the label off
+  when you start, do the steps in `## Проверка для gtd-app`, and answer with a comment on the pull request: "ок <commit>", or what
+  failed and how to see it. Don't merge it, the cloud session does. In gubernos-site ask the owner, then merge it yourself.
 - The owner's ongoing conversation comes first: take the queue between turns, not in the middle of their request.
 - The fallback: every Claude Code restart (updates) kills the session's watcher, and the session then sleeps until the
   owner writes. On the developer's Mac launchd runs `scripts/dev-fallback.mjs` every 10 minutes (`scripts/dev-watch.plist`,

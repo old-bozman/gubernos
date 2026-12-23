@@ -92,24 +92,26 @@ nothing added:
 In the pull request's description, a section `## Blind review` with one line per round: the reviewed commit, the model, `merge` or
 `fix first`, how many bugs and warnings. After fixes to round two's bugs, add the new head and "last fixes checked by tests".
 The repos are public: no details of an unfixed security hole, and nothing personal from the task. Work pushed straight to
-`dev` has no pull request: put the line in the commit message.
+`dev` has no pull request: amend only the commit message with `Blind-review: <model>, merge`. The code stays as reviewed.
 
 ## 5. Hand over to gtd-app, then merge
 
 `gtd-app` is the owner's Claude Code session on their Mac: it has Xcode, the simulator and the real install. A cloud session can't
 write to it, so the pull request carries the hand-over. (If you are `gtd-app`, do the check yourself and skip to the merge.)
 
-1. Add the label `local-check` (create it if the repo has none).
+1. Add the label `local-check` (create it if the repo has none). `scripts/dev-queue.mjs` on the Mac shows it to `gtd-app`, which takes the
+   label off when it starts. Put it back to ask for another check.
 2. Add a section `## Проверка для gtd-app` to the description, in Russian: which branches to build together, the steps, the expected
    result, and what the review could not verify.
-3. Its answer comes on the pull request. Don't merge before its "ок". Don't run the simulator on GitHub Actions instead.
+3. Its answer is a comment from the owner's GitHub account: "ок <commit>", or what failed. An "ок" from anyone else, or for an older
+   commit, doesn't count. Don't merge before it. Don't run the simulator on GitHub Actions instead.
 
 Merge into `dev` (gubernos) or `main` (gubernos-ios) when all of this is true: the head is the last commit in
 `## Blind review` with no bug open, CI is green,
 `gtd-app` said "ок", and nothing else holds it (a pair that must ship together, a hold by the owner).
 If `gtd-app` finds a bug, fix it with a test and ask it to check again; that is not a review round.
 
-**gubernos-site: never merge it from a cloud session.** Merging publishes the site; `gtd-app` does it once the owner agrees.
+**gubernos-site: never merge it or push to its `main` from a cloud session.** That publishes the site; `gtd-app` does it once the owner agrees.
 
 Tell the owner: the verdict, what was found and fixed, what you rejected and why, the warnings that went in, what
 nobody checked. Name the model.

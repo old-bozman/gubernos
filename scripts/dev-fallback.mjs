@@ -40,7 +40,7 @@ async function queued() {
 
 const prompt = (ts) => `You are the dev session for Gubernos (~/dev/gubernos, AGENTS.md → "Dev session"), started headless by scripts/dev-fallback.mjs because no interactive Claude Code session is watching the dev queue right now. The app's API is http://127.0.0.1:${PORT}. Take these queued dev tasks, oldest first:
 ${ts.map((t) => `- ${t.id} | ${t.title}`).join('\n')}
-For each, follow AGENTS.md → Dev session exactly: PATCH it to agent_state running, read it (and a bug's snapshot), do it, test on a vault copy and with npm test, commit and push to dev, release with scripts/release.sh, then hand it back with a log line and agent_state review (or blocked with the question when a product choice isn't settled). Owner-facing words in Russian only where the task is in Russian; the log line in English, plain. Do not start scripts/dev-queue.mjs; nobody is watching this run, so finish and exit.`;
+For each, follow AGENTS.md → Dev session exactly: PATCH it to agent_state running, read it (and a bug's snapshot), do it, test on a vault copy and with npm test, commit, run the blind review (${ROOT}/.claude/skills/blind-review/SKILL.md), push to dev, release with scripts/release.sh, then hand it back with a log line and agent_state review (or blocked with the question when a product choice isn't settled). Owner-facing words in Russian only where the task is in Russian; the log line in English, plain. Do not start scripts/dev-queue.mjs; nobody is watching this run, so finish and exit.`;
 
 async function main() {
   if (sessionWatching()) return; // the session's own watcher takes the queue
