@@ -37,9 +37,10 @@ try { boot = await bridge.call({ op: 'load' }); } catch (e) {
 clearTimeout(slow);
 if (!Object.keys(boot.vault || {}).length) { say(`No files found in the chosen folder${boot.pending ? ` yet — ${boot.pending} are still coming from iCloud` : ''}. Pick the folder with 10_tasks and 20_projects.<br><br><button class="btn" onclick="location.reload()">Retry</button> <button class="btn" onclick="window.webkit?.messageHandlers?.gubernos?.postMessage({op:'settings'})">Settings</button>`); throw new Error('no vault files'); }
 // the way the app runs: on this iPhone alone (no Mac set: a mode, nothing to announce), or with a Mac that is away now
-let info = {};
-try { info = (await bridge.call({ op: 'native' })) || {}; } catch { info = {}; }
-const alone = !info.mac && !boot.mirror;
+let info = null;
+for (let i = 0; i < 2 && !info; i++) info = await bridge.call({ op: 'native' }).catch(() => null);
+const alone = !!info && !info.mac && !boot.mirror; // no answer: as if there is a Mac, so nothing is written that it should merge
+info ||= {};
 const NEEDS = alone ? 'This needs a computer as the server: Settings → This iPhone → Mac (gubernos.app)' : 'This needs the Mac, and it isn’t reachable right now';
 globalThis.gubernosAlone = alone;
 vfs.load('/vault', boot.vault || {});
@@ -111,6 +112,7 @@ if (claude) {
 let outbox = [];
 try { outbox = JSON.parse(boot.data?.['outbox.json'] || '[]'); } catch { outbox = []; }
 const { clock } = await import('/lib/clock.js');
+const { getTask } = await import('/lib/vault.js');
 const opKey = (op) => [op.at, op.method, op.url, op.body].join(' ');
 const known = new Set(outbox.map(opKey)); // the queued changes this page already shows
 // (an app from before the queue ops only takes the whole file)
@@ -124,6 +126,7 @@ async function handle(method, url, body, { replay = null, at = null } = {}) {
   const r = routes.find((x) => x.method === method && x.re.test(u.pathname));
   if (!r) return json(503, { error: NEEDS });
   const change = method !== 'GET';
+  if (change && !at) at = new Date().toISOString(); // the time it is saved with and queued with: again, it finds what this try made (lib/clock.js)
   try {
     if (change && !replay) await refresh();
     else if (!change && Date.now() - lastSync > 15000) await refresh();
@@ -131,8 +134,8 @@ async function handle(method, url, body, { replay = null, at = null } = {}) {
     const writes = vfs.capture = [];
     let out;
     const input = body ? JSON.parse(body) : {};
-    clock.at = () => at;
-    try { out = r.handler(routeParams(r.re.exec(u.pathname).groups), Object.fromEntries(u.searchParams), input); } finally { vfs.mode = 'direct'; vfs.capture = null; clock.at = () => null; }
+    clock.at = () => at; clock.again = () => !!replay;
+    try { out = r.handler(routeParams(r.re.exec(u.pathname).groups), Object.fromEntries(u.searchParams), input); } finally { vfs.mode = 'direct'; vfs.capture = null; clock.at = () => null; clock.again = () => false; }
     out = await out;
     if (u.pathname === '/api/chat') Llm?.trace('chat answered', `writes=${writes.length}`);
     if (change && replay !== 'memory' && writes.length) {
@@ -142,7 +145,7 @@ async function handle(method, url, body, { replay = null, at = null } = {}) {
       // links the same task instead of making it again.
       if (why && replay) return json(503, { error: why }); // still can't be saved: it stays in the queue (settle)
       if (why && !/^\/api\/(settings|pomodoros)/.test(u.pathname)) {
-        const op = { method, url: u.pathname + u.search, body: body ? JSON.stringify(input) : null, at: new Date().toISOString(), why: why.slice(0, 500) };
+        const op = { method, url: u.pathname + u.search, body: body || Object.keys(input).length ? JSON.stringify(input) : null, at, why: why.slice(0, 500) };
         outbox.push(op); known.add(opKey(op)); badge();
         await queueOp({ op: 'queue', items: [op] }, outbox);
       }
@@ -161,19 +164,28 @@ const replay = (ops, mode) => ops.reduce((p, op) => p.then(async (out) => [...ou
 // Check-ins, #1, the plan and the reflection say the same thing twice without harm, and the day's file is all they are about.
 const daysOnly = (op) => String(op.why || '').split('; ').every((w) => w === DAY_IS_MACS) && !/^\/api\/(habits|day|reflection)\b/.test(op.url);
 // ops → into the files; earlier: those before them in the queue, already tried since the start. Returns what still waits.
+// One at a time, each off the queue as soon as it is saved: closed halfway, the app goes on from there at the next start.
 async function settle(ops, earlier = []) {
-  const todo = ops.filter((op) => !daysOnly(op)), keep = [...earlier];
-  const done = await replay(todo, 'direct');
-  for (const [i, op] of todo.entries()) {
-    const code = done[i].status, tries = (op.tries || 0) + (boot.pending ? 0 : 1);
-    if (code < 300) continue;
+  const keep = [...earlier];
+  for (const [i, queued] of ops.entries()) {
+    const settled = (stays) => { keep.push(...stays); return queueOp({ op: 'settleQueue', count: keep.length - stays.length + 1, keep }, [...keep, ...ops.slice(i + 1)]); };
+    if (daysOnly(queued)) { await settled([]); continue; }
+    const op = withDue(queued);
+    if (op !== queued) { known.add(opKey(op)); await queueOp({ op: 'settleQueue', count: keep.length + 1, keep: [...keep, op] }, [...keep, op, ...ops.slice(i + 1)]); }
+    const code = (await handle(op.method, op.url, op.body, { replay: 'direct', at: op.at })).status, tries = (op.tries || 0) + (boot.pending ? 0 : 1);
     // 5xx: not saved, or it needs a Mac; 404: maybe a file iCloud hasn't brought yet, so a few more starts; else it can't be done
-    if (code >= 500) keep.push(op);
-    else if (code === 404 && tries < 4) keep.push({ ...op, tries });
-    else console.warn('[local] a queued change can’t be done:', op.method, op.url, code);
+    if (code >= 500) await settled([op]);
+    else if (code === 404 && tries < 4) await settled([{ ...op, tries }]);
+    else { if (code >= 300) console.warn('[local] a queued change can’t be done:', op.method, op.url, code); await settled([]); }
   }
-  await queueOp({ op: 'settleQueue', count: earlier.length + ops.length, keep }, keep);
   return keep;
+}
+// a Done the shell queued (a notification, the watch) doesn't say what date the task was due: noted before it is done, so a
+// recurring task isn't rolled on twice if the app is closed in between
+function withDue(op) {
+  const id = /^\/api\/tasks\/([^/]+)\/complete$/.exec(op.url)?.[1], body = JSON.parse(op.body || '{}');
+  if (!id || body.due !== undefined) return op;
+  try { return { ...op, body: JSON.stringify({ ...body, due: getTask(decodeURIComponent(id)).due || null }) }; } catch { return op; }
 }
 if (!alone) await replay(outbox, 'memory');
 else if (outbox.length) outbox = await settle(outbox);
@@ -182,6 +194,7 @@ let adopting = Promise.resolve();
 const adopt = () => (adopting = adopting.then(async () => {
   const now = await bridge.call({ op: 'queued' }), fresh = now.filter((op) => !known.has(opKey(op)));
   if (!fresh.length) return;
+  await refresh();
   for (const op of fresh) known.add(opKey(op));
   if (alone) await settle(fresh, now.filter((op) => !fresh.includes(op)));
   else { outbox.push(...fresh); await replay(fresh, 'memory'); }
