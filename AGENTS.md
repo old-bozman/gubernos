@@ -75,6 +75,17 @@ The developer's own install runs from `~/gubernos-live` (a git worktree of `main
 there; `data` and `.venv` are symlinks into this checkout), not from this folder, so a saved edit on `dev` reaches no one.
 `release.sh` updates and restarts it. To see a change before releasing: `scripts/test-server.sh start`.
 
+## Two sessions: cloud and the developer's Mac
+
+Claude Code works on this repo in two places: cloud sessions (Linux, pull requests) and the session on the developer's Mac.
+
+- **A cloud session** opens a pull request to `dev` and stops there: no push to `dev` or `main`, no release. The description says what was not
+  checked. The Mac session reviews it, the owner says when to merge, and the Mac session releases.
+- **iPhone checks are the Mac session's.** Don't build the app or run `sim-test.sh` on GitHub's Mac runners and don't add temporary
+  workflows for it (2026-12-23: over an hour, no result; the same run on the Mac passed). Write "needs the simulator check on the Mac" in the
+  pull request and name both branches when the change spans gubernos and gubernos-ios.
+- **Merging to `main` in gubernos-site publishes the page at once.** The owner reads the wording of a privacy policy or support change before the merge.
+
 ## Testing changes
 
 - **`npm test`** (node:test, `tests/*.test.js`, ~10 s, needs Google Chrome, and rsync on Linux; another Chrome: `GUBERNOS_CHROME=<path>`): the API on a fresh kit vault (tasks, inbox,
@@ -85,6 +96,8 @@ there; `data` and `.venv` are symlinks into this checkout), not from this folder
   A test that imports `lib/` starts with `import './vault-env.js'` (a throwaway vault: without one `lib/config.js` exits, or takes the owner's).
   GitHub Actions runs the same on Linux for every push to `dev` and every pull request (`.github/workflows/test.yml`).
   A new test isn't done until it has been seen failing on a deliberately broken app.
+- **A queue, a retry or a replay gets a "half saved, then restarted" test**: one of the change's files is written, another is refused, the app
+  starts again. The change must end up made once: no second task, nothing lost.
 - **Never test writes against the real vault.** Quickest: `scripts/test-server.sh start [port]` (a fresh copy in a temp dir, its own
   data dir, no notifier; prints the URL and the copy's path) and `scripts/test-server.sh stop [port]`. By hand: copy it: `cp -R "<vault>" ~/dev/.gubernos-testvault` and run a second
   server with `GUBERNOS_VAULT=~/dev/.gubernos-testvault PORT=4748`. It shares `data/` (push subscriptions!) unless you also set
