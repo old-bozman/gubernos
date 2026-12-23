@@ -1,6 +1,6 @@
 ---
 name: blind-review
-description: Code review before any merge in gubernos, gubernos-ios or gubernos-site. A separate agent on the most capable model reviews the change blind, knowing only the task and the code. Use before merging a pull request, before pushing work straight to dev, or when asked to review a change.
+description: Code review before any merge in gubernos, gubernos-ios or gubernos-site. A separate agent on the most capable model reviews the change blind, knowing only the task and the code; then the pull request goes to gtd-app for the check on the Mac. Use before merging or handing over a pull request, before pushing work straight to dev, or when asked to review a change.
 ---
 
 # Blind review before a merge
@@ -12,10 +12,12 @@ You are the author, or the session merging the change. You prepare the packet, s
 
 ## When
 
-- Before every merge of a pull request: into `dev` in gubernos, into `main` in gubernos-ios and gubernos-site.
+- Every pull request in gubernos (into `dev`), gubernos-ios and gubernos-site (into `main`), before it goes to `gtd-app` (step 5).
 - Before pushing work straight to `dev` in gubernos: base `origin/dev`, head `HEAD`, everything committed.
 - Two pull requests that ship together are one review with both repos in the packet.
 - A change of only docs or texts too: the reviewer checks the claims against the code.
+
+Sending again, replaying or queueing in the change? Write the "half saved, then a restart" test before the review.
 
 The review is of one commit. Anything pushed after it, other than a clean merge of the base branch, needs a new one, up to the limit in step 3.
 
@@ -59,7 +61,9 @@ nothing added:
 > 2. Correctness: lost or overwritten user files, races between two writers, offline and restart, errors swallowed,
 >    old data and older app versions meeting the new code.
 > 3. Security and privacy: what leaves the device, who can call it, secrets or personal data in a public repo.
-> 4. Tests: would they fail if the fix were taken out? What important case has none?
+> 4. Tests: would they fail if the fix were taken out? What important case has none? Where the change sends again, replays or
+>    queues anything, there must be a test "half of it was saved, then a restart": stop it after some files are saved and before the
+>    queue is settled, start again, and check nothing is doubled or lost. Run that case yourself. No such test is a bug.
 > 5. The project's rules in AGENTS.md, and simpler ways to get the same result.
 >
 > Prove a finding where you can: run the code or write a small test in a copy inside `<OUT>`. Report only what you would
@@ -83,18 +87,32 @@ nothing added:
 - **Two rounds at most** (the owner's rule). After the second, warnings may go in and bugs may not: fix each bug left, show with
   a test that it is gone, and merge without a third round. A bug you can't fix or can't show fixed stops the merge: take it to the owner.
 
-## 4. Record and merge
+## 4. Mark the commit
 
-Mark the reviewed commit, so it is visible on the pull request:
+So it is visible on the pull request:
 
 ```bash
 gh api repos/old-bozman/<repo>/statuses/<head> -f context=blind-review -f state=success -f description="<model>: no bugs"
 ```
 
-`state=failure` and "`<model>`: N bugs" while one is open. After fixes to round two's bugs, mark the new head with "`<model>`: 2 rounds, last fixes checked by tests". The repos are public: no details of an unfixed security hole in the status.
+`state=failure` and "`<model>`: N bugs" while one is open. After fixes to round two's bugs, mark the new head with "`<model>`: 2 rounds,
+last fixes checked by tests". The repos are public: no details of an unfixed security hole in the status.
 
-Merge when all of this is true: the pull request's head is the commit marked `success`, CI is green, and nothing else
-holds it (a pair that must ship together, a hold by the owner).
+## 5. Hand over to gtd-app, then merge
+
+`gtd-app` is the owner's Claude Code session on their Mac: it has Xcode, the simulator and the real install. A cloud session can't
+write to it, so the pull request carries the hand-over. (If you are `gtd-app`, do the check yourself and skip to the merge.)
+
+1. Add the label `local-check` (create it if the repo has none).
+2. Add a section `## Проверка для gtd-app` to the description, in Russian: which branches to build together, the steps, the expected
+   result, and what the review could not verify.
+3. Its answer comes on the pull request. Don't merge before its "ок". Don't run the simulator on GitHub Actions instead.
+
+Merge into `dev` (gubernos) or `main` (gubernos-ios) when all of this is true: the head is the commit marked `success`, CI is green,
+`gtd-app` said "ок", and nothing else holds it (a pair that must ship together, a hold by the owner).
+If `gtd-app` finds a bug, fix it with a test and ask it to check again; that is not a review round.
+
+**gubernos-site: never merge it from a cloud session.** Merging publishes the site; `gtd-app` does it once the owner agrees.
 
 Tell the owner: the verdict, what was found and fixed, what you rejected and why, the warnings that went in, what
 nobody checked. Name the model.

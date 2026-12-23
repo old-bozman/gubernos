@@ -72,7 +72,9 @@ People install and update from `main` (install.sh, update.sh, the SETUP.md link)
 
 **Review before every merge** (pull requests here, in gubernos-ios and gubernos-site; work pushed straight to `dev`, before the
 push): `.claude/skills/blind-review/SKILL.md`. A new agent on the most capable model gets the task and the code, not the author's
-explanations. Two rounds at most; warnings may go in, bugs may not.
+explanations. Two rounds at most; warnings may go in, bugs may not. After it a cloud session hands the pull request to `gtd-app`, the owner's
+session on their Mac (label `local-check`, section `## Проверка для gtd-app`), and merges only after its "ок". The simulator runs there, not
+on GitHub Actions. gubernos-site is released by `gtd-app` once the owner agrees, never merged from the cloud.
 
 People's installs live in `~/.gubernos/app`, older ones in `~/gubernos`; their files are in `~/Gubernos` by default. Never put the app at a path that differs from the vault only by case: macOS treats them as one folder, and an update deletes whatever in the app's folder isn't in the repo.
 
@@ -90,6 +92,7 @@ there; `data` and `.venv` are symlinks into this checkout), not from this folder
   A test that imports `lib/` starts with `import './vault-env.js'` (a throwaway vault: without one `lib/config.js` exits, or takes the owner's).
   GitHub Actions runs the same on Linux for every push to `dev` and every pull request (`.github/workflows/test.yml`).
   A new test isn't done until it has been seen failing on a deliberately broken app.
+- **Anything sent again, replayed or queued** gets a test "half of it was saved, then a restart": nothing doubled, nothing lost.
 - **Never test writes against the real vault.** Quickest: `scripts/test-server.sh start [port]` (a fresh copy in a temp dir, its own
   data dir, no notifier; prints the URL and the copy's path) and `scripts/test-server.sh stop [port]`. By hand: copy it: `cp -R "<vault>" ~/dev/.gubernos-testvault` and run a second
   server with `GUBERNOS_VAULT=~/dev/.gubernos-testvault PORT=4748`. It shares `data/` (push subscriptions!) unless you also set
