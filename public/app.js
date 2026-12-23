@@ -4766,7 +4766,6 @@ function googleNote() {
   const g = S.gstatus;
   if (!g) return '…';
   if (!g.configured) return 'Not set up — see <code>docs/google.md</code> in the app folder';
-  const unverified = g.shared ? ' <small>Google warns that it hasn’t verified Gubernos (it’s in beta): Advanced → Go to Gubernos.</small>' : '';
   if (g.expired) return `<span class="d-over">Expired</span> — reconnect: ${['127.0.0.1', 'localhost'].includes(location.hostname) ? '<a href="/api/gcal/connect">Connect</a>' : `on the Mac, 127.0.0.1:${location.port || 4747}/api/gcal/connect`}`;
   const on = [['Calendar', g.googleCalendar], ['Gmail', g.gmail], ['Contacts', g.contacts], ['Drive', g.drive]].filter(([, v]) => v).map(([k]) => k);
   const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
@@ -4775,7 +4774,7 @@ function googleNote() {
   // the shared sign-in asks for the calendar only (lib/google.js); mail, contacts and documents for agents need one's own client
   // (Gmail, Contacts and Drive for agents need one's own client: docs/google.md, not here — Gubernos' sign-in is about the calendar)
   const own = '';
-  return `${on.length ? `Connected: ${on.join(', ')}` : 'Not connected'} · ${link}${on.length ? ' · <button class="linkbtn" data-act="google-disconnect">Disconnect</button>' : unverified}${own}`;
+  return `${on.length ? `Connected: ${on.join(', ')}` : 'Not connected'} · ${link}${on.length ? ' · <button class="linkbtn" data-act="google-disconnect">Disconnect</button>' : ''}${own}`;
 }
 // Settings → Your Mac → Calendar: where Plan the day reads meetings and puts time blocks — the Mac's own calendars (Calendar.app:
 // whatever accounts are added there, one Allow) or Google's (its own sign-in, Settings → Your Mac → Google). lib/calendar.js

@@ -13,11 +13,11 @@ Several calendars: Plan the day reads the main calendar, plus the ones ticked in
 
 On the Mac, open Gubernos → Settings → Your Mac → Google → **Sign in with Google**, pick your account and allow what you want. That's all.
 
-Gubernos is in beta and Google hasn't verified it yet, so Google first shows "Google hasn't verified this app": click **Advanced → Go to Gubernos**. Until it's verified, Google lets at most 100 people sign in to it in total. The connection stays: it doesn't expire after a week.
+The connection stays: it doesn't expire after a week.
 
 ## Your own client (optional)
 
-Rather use your own "OAuth client" (for example an internal app in your Google Workspace: no warning, no limits)? A one-time setup in Google Cloud (15–20 minutes, free); put its JSON at `~/.config/gubernos/google_oauth_client.json` and it's used instead of Gubernos' one. The one decision is **where the Cloud project lives**, because that decides whether the connection lasts:
+Rather use your own "OAuth client" (for example an internal app in your Google Workspace)? A one-time setup in Google Cloud (15–20 minutes, free); put its JSON at `~/.config/gubernos/google_oauth_client.json` and it's used instead of Gubernos' one. The one decision is **where the Cloud project lives**, because that decides whether the connection lasts:
 
 | | Lasts | Effort | Cost |
 |---|---|---|---|
