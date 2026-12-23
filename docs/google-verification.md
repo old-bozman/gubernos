@@ -1,7 +1,8 @@
 # Google verification: the calendar only
 
-**Approved by Google on 2026-11-16** (email to the owner's Gmail; it names only `calendar.events`; the other two
-scopes are not mentioned).
+**Approved by Google on 2026-11-16** (email to the owner's Gmail; it names only `calendar.events`, the one
+sensitive scope). Checked in Cloud Console on 2026-12-23: Verification centre says data access and branding are verified, and
+`calendar.freebusy` and `calendar.calendarlist.readonly` are listed as non-sensitive, so they need no approval.
 Changing the consent screen or adding a scope needs a new verification request.
 
 Before that, Gubernos' shared Google sign-in (the Desktop OAuth client in `deploy/google-client.json`) was unverified:
