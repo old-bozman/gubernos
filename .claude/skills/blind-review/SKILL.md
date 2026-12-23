@@ -87,16 +87,12 @@ nothing added:
 - **Two rounds at most** (the owner's rule). After the second, warnings may go in and bugs may not: fix each bug left, show with
   a test that it is gone, and merge without a third round. A bug you can't fix or can't show fixed stops the merge: take it to the owner.
 
-## 4. Mark the commit
+## 4. Record it
 
-So it is visible on the pull request:
-
-```bash
-gh api repos/old-bozman/<repo>/statuses/<head> -f context=blind-review -f state=success -f description="<model>: no bugs"
-```
-
-`state=failure` and "`<model>`: N bugs" while one is open. After fixes to round two's bugs, mark the new head with "`<model>`: 2 rounds,
-last fixes checked by tests". The repos are public: no details of an unfixed security hole in the status.
+In the pull request's description, a section `## Blind review` with one line per round: the reviewed commit, the model, `merge` or
+`fix first`, how many bugs and warnings. After fixes to round two's bugs, add the new head and "last fixes checked by tests".
+The repos are public: no details of an unfixed security hole, and nothing personal from the task. Work pushed straight to
+`dev` has no pull request: put the line in the commit message.
 
 ## 5. Hand over to gtd-app, then merge
 
@@ -108,7 +104,8 @@ write to it, so the pull request carries the hand-over. (If you are `gtd-app`, d
    result, and what the review could not verify.
 3. Its answer comes on the pull request. Don't merge before its "ок". Don't run the simulator on GitHub Actions instead.
 
-Merge into `dev` (gubernos) or `main` (gubernos-ios) when all of this is true: the head is the commit marked `success`, CI is green,
+Merge into `dev` (gubernos) or `main` (gubernos-ios) when all of this is true: the head is the last commit in
+`## Blind review` with no bug open, CI is green,
 `gtd-app` said "ок", and nothing else holds it (a pair that must ship together, a hold by the owner).
 If `gtd-app` finds a bug, fix it with a test and ask it to check again; that is not a review round.
 
