@@ -166,19 +166,25 @@ const daily = (due) => task('Water the plants', due).replace('assigned: me', 'as
 const tomorrow = () => iso(new Date(Date.now() + 864e5));
 
 test('alone, closed after any step of saving the queue: the next start finishes it, nothing is made twice', { timeout: 180000 }, async () => {
-  const today = iso(new Date()), p = await phoneWithDisk({ '10_tasks/plants.md': daily(today), '10_tasks/call.md': task('Call the bank', today) });
+  const today = iso(new Date()), p = await phoneWithDisk({ '10_tasks/plants.md': daily(today), '10_tasks/call.md': task('Call the bank', today),
+    '10_tasks/list.md': `${task('Shopping', today)}\n## Subtasks\n\n- [ ] Milk\n- [ ] Eggs\n- [ ] Salt\n`, '20_projects/home.md': '---\ntype: project\nstatus: active\n---\n\n# Home\n' });
   const at = new Date(Date.now() - 1000).toISOString(), why = 'from the watch';
   const queue = () => [
     { method: 'POST', url: '/api/items', body: JSON.stringify({ text: 'Said to the watch' }), at, why },
     { method: 'POST', url: '/api/tasks/plants/complete', body: '{}', at, why },
     { method: 'POST', url: '/api/tasks', body: JSON.stringify({ title: 'Buy bread' }), at, why },
     { method: 'POST', url: '/api/tasks/call/complete', body: '{}', at, why },
+    { method: 'POST', url: '/api/tasks/list/log', body: JSON.stringify({ author: 'me', text: 'Rang twice\nand again' }), at, why },
+    { method: 'POST', url: '/api/projects/home/note', body: JSON.stringify({ text: 'Paint is blue' }), at, why },
+    { method: 'PATCH', url: '/api/tasks/list', body: JSON.stringify({ toggleCheck: 0, was: { text: 'Milk', done: false } }), at, why },
+    { method: 'PATCH', url: '/api/tasks/list', body: JSON.stringify({ removeCheck: 1, was: { text: 'Eggs', done: false } }), at, why },
+    { method: 'PATCH', url: '/api/tasks/list', body: JSON.stringify({ addSubtask: 'Bread' }), at, why },
   ];
   try {
     p.reset(queue());
     assert.equal(await p.start(), true);
     const all = p.steps;
-    assert.ok(all >= 9, `every change is taken off the queue on its own (${all} steps)`);
+    assert.ok(all >= 19, `every change is taken off the queue on its own (${all} steps)`);
     for (let n = 1; n <= all; n++) {
       p.reset(queue()); p.closeAfter = n;
       assert.equal(await p.start(), false, `closed after step ${n}`);
@@ -189,6 +195,9 @@ test('alone, closed after any step of saving the queue: the next start finishes 
       assert.equal(p.names('', 'buy-bread').length, 1, `${at_}: one task`);
       assert.match(p.disk['10_tasks/plants.md'].text, new RegExp(`due: "?${tomorrow()}`), `${at_}: the recurring task rolled on once`);
       assert.deepEqual(p.names('', '/call'), ['80_archive/call.md'], `${at_}: the done task is archived`);
+      assert.equal(p.disk['10_tasks/list.md'].text.match(/Rang twice\n {2}and again/g)?.length, 1, `${at_}: one log line`);
+      assert.equal(p.disk['20_projects/home.md'].text.match(/Paint is blue/g)?.length, 1, `${at_}: one project note`);
+      assert.deepEqual(p.disk['10_tasks/list.md'].text.match(/^- \[.\] .+$/gm), ['- [x] Milk', '- [ ] Salt', '- [ ] Bread'], `${at_}: the list`);
       assert.deepEqual(p.queue, [], `${at_}: nothing waits`);
     }
   } finally { await p.close(); }
@@ -238,5 +247,9 @@ test('the Mac saved a queued change but the phone never heard: sent again, it is
     // the Mac stopped between saving the files and noting the change as done (or the files came through iCloud first)
     fs.rmSync(path.join(s.dir, 'data/offline-seen.json'));
     await all(); once();
+    // the phone had an older copy: Done for today's occurrence, ticked while it still showed yesterday's, isn't skipped
+    fs.writeFileSync(`${s.vault}/10_tasks/plants.md`, daily(today));
+    await send('POST', '/api/tasks/plants/complete', { due: iso(new Date(Date.now() - 864e5)) });
+    assert.match(fs.readFileSync(`${s.vault}/10_tasks/plants.md`, 'utf8'), new RegExp(`due: "?${tomorrow()}`));
   } finally { await s.stop(); }
 });

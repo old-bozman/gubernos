@@ -137,6 +137,7 @@ async function load() {
     return renderMain();
   }
   S.unreachable = false;
+  if (window.gubernosDropped) { toast(`${window.gubernosDropped} earlier change${window.gubernosDropped === 1 ? '' : 's'} couldn’t be saved`, null, null, 8000); window.gubernosDropped = 0; } // the iPhone alone (local/boot.js settle)
   syncNativeReminders();
   syncWidgetCounts();
   syncHealth();

@@ -176,7 +176,7 @@ async function settle(ops, earlier = []) {
     // 5xx: not saved, or it needs a Mac; 404: maybe a file iCloud hasn't brought yet, so a few more starts; else it can't be done
     if (code >= 500) await settled([op]);
     else if (code === 404 && tries < 4) await settled([{ ...op, tries }]);
-    else { if (code >= 300) console.warn('[local] a queued change can’t be done:', op.method, op.url, code); await settled([]); }
+    else { if (code >= 300) { console.warn('[local] a queued change can’t be done:', op.method, op.url, code); window.gubernosDropped = (window.gubernosDropped || 0) + 1; } await settled([]); }
   }
   return keep;
 }
