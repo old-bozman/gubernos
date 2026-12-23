@@ -1,5 +1,6 @@
 // Gemini's deep model busy (2026-11-20: gemini-4-hydrogen answered 503 "high demand" after a minute): the quick model
 // answers that request instead of an error. Other errors, and the quick model's own, are not hidden.
+import './vault-env.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { adapt, MODELS } from '../lib/gemini-loop.js';

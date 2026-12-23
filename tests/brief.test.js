@@ -1,4 +1,5 @@
 // The morning brief (lib/brief.js): the agenda from the vault, the model's advice and offers as ▶ Do it buttons, seen once.
+import './vault-env.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
