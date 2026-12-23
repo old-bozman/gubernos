@@ -70,10 +70,11 @@ the user subscribes to.
   sign-in; someone who sets up their own Google client can add them, under their own client.
 - Where the data goes: between the user's computer and Google directly; kept on that computer (the sign-in in
   `~/.config/gubernos`); shown on the user's iPhone over their phone connection (Cloudflare Tunnel or Tailscale, as the
-  phone section says). **Event titles and times are not sent to the AI model**: Plan the day gives the model only the
-  number of free hours today. (Keep this true: lib/planner.js. The morning brief, lib/brief.js, is on for everyone since
-  2026-12-16 and shows the person their events, but gives the model the agenda without them; only the developer's own
-  install, config BRIEF_EVENT_TITLES, gives the model today's event titles.)
+  phone section says). **The chat and the agents can read events** (tools/gubernos-tools.js `calendar_events`: titles,
+  times, places, guests' emails), and what they read goes to the AI model the user chose. Plan the day and the morning
+  brief give the model only the number of free hours today. (Keep this true: lib/planner.js, lib/brief.js; only the
+  developer's own install, config BRIEF_EVENT_TITLES, gives the brief's model today's event titles. Until 2026-12-23 the
+  policy, also when Google approved it, said event titles and times are never sent to the model; the tool did send them.)
 - No selling, no advertising, no training of AI models on Google data; no human reads it, except in a bug report the
   user sends with screenshots ticked.
 - How to remove access: Settings → Your Mac → Google → Disconnect, or myaccount.google.com/permissions.
