@@ -1,0 +1,67 @@
+# Release from anywhere: no session needs the developer's Mac for it. The label `release` on a pull request to dev (added after
+# the owner's yes) merges it; then, as in scripts/release.sh, the tests pass on dev and main moves forward to it. People's
+# installs take main at night, the developer's live copy within 10 minutes (lib/update.js).
+# Run by hand (Actions → Release, or `gh workflow run release.yml --ref dev`) it releases what is on dev now.
+name: Release
+
+on:
+  pull_request:
+    types: [labeled]
+    branches: [dev]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # never a fork's pull request; by hand only from dev
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev') ||
+      (github.event.label.name == 'release' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Merge the pull request (its tests must have passed on this commit)
+        if: github.event_name == 'pull_request'
+        run: |
+          for _ in $(seq 1 40); do
+            state=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=test" --jq '.check_runs[0] | .conclusion // .status // "none"')
+            case "$state" in success) break;; queued|in_progress|none) sleep 15;; *) break;; esac
+          done
+          [[ "$state" == success ]] || { echo "::error::the tests on $SHA: $state"; exit 1; }
+          gh pr merge "$PR" --squash --match-head-commit "$SHA"
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+          fetch-depth: 0
+      - run: git merge-base --is-ancestor origin/main HEAD || { echo "::error::main has commits dev doesn't"; exit 1; }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: main moves forward to this commit
+        run: |
+          before=$(git rev-parse --short origin/main)
+          git push origin HEAD:main
+          { echo "Released $before → $(git rev-parse --short HEAD):"; echo; git log --format='- %h %s' "$before..HEAD"; } | tee -a "$GITHUB_STEP_SUMMARY" > released.md
+      - name: Say so on the pull request
+        if: always() && github.event_name == 'pull_request'
+        run: |
+          [[ -s released.md ]] || echo "Not released: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. When it's fixed: add \`release\` again, or run Release on dev if this is merged already." > released.md
+          gh pr comment "$PR" --body-file released.md
+          gh pr edit "$PR" --remove-label release
