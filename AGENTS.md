@@ -72,15 +72,25 @@ People install and update from `main` (install.sh, update.sh, the SETUP.md link)
 
 **Review before every merge** (pull requests here, in gubernos-ios and gubernos-site; work pushed straight to `dev`, before the
 push): `.claude/skills/blind-review/SKILL.md`. A new agent on the most capable model gets the task and the code, not the author's
-explanations. Two rounds at most; warnings may go in, bugs may not. After it a cloud session hands the pull request to `gtd-app`, the owner's
-session on their Mac (label `local-check`, section `## Проверка для gtd-app`), and merges only after its "ок". The simulator runs there, not
-on GitHub Actions. gubernos-site is released by `gtd-app` once the owner agrees: the cloud never merges it or pushes to its `main`.
+explanations. Two rounds at most; warnings may go in, bugs may not.
 
 People's installs live in `~/.gubernos/app`, older ones in `~/gubernos`; their files are in `~/Gubernos` by default. Never put the app at a path that differs from the vault only by case: macOS treats them as one folder, and an update deletes whatever in the app's folder isn't in the repo.
 
 The developer's own install runs from `~/gubernos-live` (a git worktree of `main`; launchd `WorkingDirectory`, `server.log`
 there; `data` and `.venv` are symlinks into this checkout), not from this folder, so a saved edit on `dev` reaches no one.
 `release.sh` updates and restarts it. To see a change before releasing: `scripts/test-server.sh start`.
+
+## Two sessions: cloud and the developer's Mac
+
+Claude Code works on this repo in two places: cloud sessions (Linux, pull requests) and the session on the developer's Mac.
+
+- **A cloud session** opens a pull request to `dev` and stops there: no push to `dev` or `main`, no release. The description says what was not
+  checked. After the blind review it adds the label `local-check` and a section `## Проверка для gtd-app` (`gtd-app` is the Mac session). The
+  Mac session reviews it, the owner says when to merge, and the Mac session merges and releases.
+- **iPhone checks are the Mac session's.** Don't build the app or run `sim-test.sh` on GitHub's Mac runners and don't add temporary
+  workflows for it (2026-12-23: over an hour, no result; the same run on the Mac passed). Write "needs the simulator check on the Mac" in the
+  pull request and name both branches when the change spans gubernos and gubernos-ios.
+- **Merging to `main` in gubernos-site publishes the page at once.** The owner reads the wording of a privacy policy or support change before the merge.
 
 ## Testing changes
 
@@ -92,7 +102,8 @@ there; `data` and `.venv` are symlinks into this checkout), not from this folder
   A test that imports `lib/` starts with `import './vault-env.js'` (a throwaway vault: without one `lib/config.js` exits, or takes the owner's).
   GitHub Actions runs the same on Linux for every push to `dev` and every pull request (`.github/workflows/test.yml`).
   A new test isn't done until it has been seen failing on a deliberately broken app.
-- **Anything sent again, replayed or queued** gets a test "half of it was saved, then a restart": nothing doubled, nothing lost.
+- **A queue, a retry or a replay gets a "half saved, then restarted" test**: one of the change's files is written, another is refused, the app
+  starts again. The change must end up made once: no second task, nothing lost.
 - **Never test writes against the real vault.** Quickest: `scripts/test-server.sh start [port]` (a fresh copy in a temp dir, its own
   data dir, no notifier; prints the URL and the copy's path) and `scripts/test-server.sh stop [port]`. By hand: copy it: `cp -R "<vault>" ~/dev/.gubernos-testvault` and run a second
   server with `GUBERNOS_VAULT=~/dev/.gubernos-testvault PORT=4748`. It shares `data/` (push subscriptions!) unless you also set
@@ -139,9 +150,10 @@ for it: ▶ Queue (or a bug report) sets `assigned: agent, agent: dev, agent_sta
   above); do it — test on a vault copy, `npm test`, commit, blind review, push to `dev`, release (`scripts/release.sh`), restart the service, rebuild the iPhone app when public/, local/
   or lib/ changed; then hand it back as above (log line + `agent_state: review`, or `blocked` with the question). A
   product choice the task doesn't settle → blocked with the question, before building.
-- It also prints pull requests labelled `local-check`: a cloud session's hand-over (`gtd-app` is this session). Do the steps in
+- It also prints pull requests labelled `local-check`: a cloud session's hand-over (above, Two sessions; `gtd-app` is this session). Do the steps in
   `## Проверка для gtd-app`, answer with a comment on the pull request ("ок <commit>", or what failed and how to see it), only then take
-  the label off, and only then start the watcher again: a check cut off by a restart is printed again, not lost. Don't merge it, the cloud session does. In gubernos-site ask the owner, then merge it yourself.
+  the label off, and only then start the watcher again: a check cut off by a restart is printed again, not lost.
+  Merge when the owner says so.
 - The owner's ongoing conversation comes first: take the queue between turns, not in the middle of their request.
 - The fallback: every Claude Code restart (updates) kills the session's watcher, and the session then sleeps until the
   owner writes. On the developer's Mac launchd runs `scripts/dev-fallback.mjs` every 10 minutes (`scripts/dev-watch.plist`,

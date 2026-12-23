@@ -8,7 +8,7 @@ description: Code review before any merge in gubernos, gubernos-ios or gubernos-
 The reviewer gets the task and the code. It does not get the author's reasoning, the pull request text, commit
 messages, or what was already tested: told that something works, a reviewer tends to agree.
 
-You are the author, or the session merging the change. You prepare the packet, start the reviewer and settle what it finds.
+You are the author, or the session handling the change. You prepare the packet, start the reviewer and settle what it finds.
 
 ## When
 
@@ -94,25 +94,19 @@ In the pull request's description, a section `## Blind review` with one line per
 The repos are public: no details of an unfixed security hole, and nothing personal from the task. Work pushed straight to
 `dev` has no pull request: amend only the commit message with `Blind-review: <model>, merge`. The code stays as reviewed.
 
-## 5. Hand over to gtd-app, then merge
+## 5. Hand over to gtd-app
 
-`gtd-app` is the owner's Claude Code session on their Mac: it has Xcode, the simulator and the real install. A cloud session can't
-write to it, so the pull request carries the hand-over. (If you are `gtd-app`, do the check yourself and skip to the merge.)
+`gtd-app` is the Claude Code session on the developer's Mac: it has Xcode, the simulator and the real install, and it merges and
+releases (AGENTS.md → Two sessions). A cloud session can't write to it, so the pull request carries the hand-over, and the cloud
+session never merges, in any of the three repos. (If you are `gtd-app`, do the check yourself.)
 
-1. Add the label `local-check` (create it if the repo has none). `scripts/dev-queue.mjs` on the Mac shows it to `gtd-app` (the owner's own
-   pull requests only), which takes the label off once it has answered. Put it back to ask for another check. With no session open on the
-   Mac it waits for the next one: if the owner asks, that is what it is waiting for.
+1. With no bug open and CI green, add the label `local-check` (create it if the repo has none). `scripts/dev-queue.mjs` on the Mac
+   shows it to `gtd-app` (the owner's own pull requests only), which takes the label off once it has answered. With no session open on
+   the Mac it waits for the next one.
 2. Add a section `## Проверка для gtd-app` to the description, in Russian: which branches to build together, the steps, the expected
-   result, and what the review could not verify.
-3. Its answer is a comment from the owner's GitHub account: "ок <commit>", or what failed. An "ок" from anyone else, or for an older
-   commit, doesn't count. Don't merge before it. Don't run the simulator on GitHub Actions instead.
-
-Merge into `dev` (gubernos) or `main` (gubernos-ios) when all of this is true: the head is the last commit in
-`## Blind review` with no bug open, CI is green,
-`gtd-app` said "ок", and nothing else holds it (a pair that must ship together, a hold by the owner).
-If `gtd-app` finds a bug, fix it with a test and ask it to check again; that is not a review round.
-
-**gubernos-site: never merge it or push to its `main` from a cloud session.** That publishes the site; `gtd-app` does it once the owner agrees.
+   result, what the review could not verify, and what must ship together.
+3. Its answer is a comment: "ок <commit>", or what failed. If it finds a bug, fix it with a test and put the label back; that is
+   not a review round.
 
 Tell the owner: the verdict, what was found and fixed, what you rejected and why, the warnings that went in, what
 nobody checked. Name the model.
