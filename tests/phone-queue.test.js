@@ -220,6 +220,17 @@ test('alone, the task saved and the day’s file not: after a restart only the d
     assert.notEqual(p.disk[day].text, before, 'the day has it now');
     assert.equal((await p.api('GET', '/api/day/plan').catch(() => null))?.one?.done ?? /- \[x\].*Water the plants|#1: .*✓/.test(p.disk[day].text), true, p.disk[day].text);
     assert.deepEqual(p.queue, []);
+
+    // a task added to a day already planned (found by gtd-app: it was made twice)
+    await p.api('PUT', '/api/day/plan', { tasks: [{ id: 'plants', minutes: 10 }] });
+    p.refuse = (m) => m.op === 'write' && m.path.includes('/daily/');
+    const made = await p.api('POST', '/api/tasks', { title: 'Buy bread', due: today });
+    assert.equal(p.queue.length, 1, 'the new task waits for the day');
+    p.refuse = () => false;
+    await p.start();
+    assert.deepEqual(p.names('', 'buy-bread'), [`10_tasks/${made.id}.md`], 'one task');
+    assert.ok(p.disk[day].text.includes(made.id), 'the day has it');
+    assert.deepEqual(p.queue, []);
   } finally { await p.close(); }
 });
 
