@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const CHROME = process.env.GUBERNOS_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = process.env.GUBERNOS_CHROME || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/google-chrome');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Chrome occasionally doesn't come up cleanly: try again, and never leave a half-started one behind (it would keep the test

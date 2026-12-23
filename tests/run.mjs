@@ -5,8 +5,12 @@
 //   node tests/run.mjs [files…]     default: every tests/*.test.js
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// a container or a service may start without USER, and scripts/setup.sh needs it
+process.env.USER ||= os.userInfo().username;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const files = process.argv.slice(2);

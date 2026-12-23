@@ -1,5 +1,6 @@
 // The weekly report (2026-11-29 Alex): on the first day of the week, last week's habits and tasks in the chat, and the
 // whole report as a page; on by default, off in Settings.
+import './vault-env.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
