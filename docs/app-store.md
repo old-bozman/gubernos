@@ -57,6 +57,15 @@ For the next App Store version (approved by Alex 2026-12-21; New Year words adde
 the 14 previous keywords in the US and NL; only "personal os" from the subtitle ranked (#1 NL, #19 US). Single words combine with
 the name and subtitle into phrases (getting things done, life os, habit tracker, weekly review); narrow ones (woop, markdown) dropped.
 
+**Spanish (Mexico), es-MX, from 1.0.3** (set through the API 2026-12-24, approved by Alex): the US store also searches es-MX metadata, so it carries a
+second set of keywords, in English. Name: Gubernos: Daily Planner. Subtitle: Habit Tracker & To Do List. Keywords:
+journal,reflection,checklist,productivity,focus,inbox,streak,morning,routine,tasks,goals,ai,schedule
+Description and promotional text are copies of en-US: change both together. "What's New" is needed in both. No screenshots of its own (the store shows en-US).
+
+**In-App Events** (images: 1920×1080 card, 1080×1920 page; name 30, short 50, long 120 characters; a goal with an end date, not a routine activity)
+- New Year reset, Jan 1–14 2027.
+- Three weekly reviews, Jan 15–31 2027, sent for review 2026-12-24. Opens Today: the app has no `gubernos://weekly` yet (planned for 1.0.3; then change the event's link).
+
 **Promotional text (170, changes without a version)**
 New Year, set 2026-12-21: New year, one #1 a day. Habits that know why, a 5-minute evening reflection, and an AI that plans around what matters. Free, no account.
 Before it (put back after the New Year): One working model of your life, run in daily, weekly and quarterly loops. Plain files in your own iCloud, AI on a free Gemini key or your own Mac. No account of ours.
