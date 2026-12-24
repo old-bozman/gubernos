@@ -50,6 +50,7 @@ Single developer + agents; other people install it from `SETUP.md`, so keep pers
 | `public/parse.js` | Quick-add syntax parser (also used by the UI only) |
 | `public/app.css` | Styles; light/dark via CSS variables; mobile rules in `@media (max-width: 800px)` |
 | `kit/vault/` | The starter vault for new owners (CLAUDE.md, AGENTS.md, profile.md, templates, views, `40_reference/system/`, skills `onboarding` and `process-inbox`). `VAULT_ROOT/` in it = the system folder inside its Obsidian vault, filled in at install |
+| `.claude/skills/blind-review/`, `scripts/review-packet.sh` | Review before a merge: the procedure, and the folder a blind reviewer gets (task, diff, code before and after, no git history) |
 | `scripts/setup.sh`, `scripts/kit.mjs`, `scripts/update.sh`, `SETUP.md` | Install from scratch (driven by the owner's agent: Claude Code or Codex; `setup.sh model` picks the app's model), update; `deploy/*.template` = launchd plists |
 
 Canon rules live in the **vault**: `CLAUDE.md` (schemas), `AGENTS.md` (agent protocol). If you change what the app
@@ -69,6 +70,10 @@ People install and update from `main` (install.sh, update.sh, the SETUP.md link)
 (fast-forward). Never push to `main` by hand. The iPhone app: `scripts/build.sh testflight` (gubernos-ios) runs its
 `scripts/sim-test.sh` first and uploads nothing if it fails.
 
+**Review before every merge** (pull requests here, in gubernos-ios and gubernos-site; work pushed straight to `dev`, before the
+push): `.claude/skills/blind-review/SKILL.md`. A new agent on the most capable model gets the task and the code, not the author's
+explanations. Two rounds at most; warnings may go in, bugs may not.
+
 People's installs live in `~/.gubernos/app`, older ones in `~/gubernos`; their files are in `~/Gubernos` by default. Never put the app at a path that differs from the vault only by case: macOS treats them as one folder, and an update deletes whatever in the app's folder isn't in the repo.
 
 The developer's own install runs from `~/gubernos-live` (a git worktree of `main`; launchd `WorkingDirectory`, `server.log`
@@ -82,7 +87,7 @@ depends on one computer. GitHub Actions does what needs a machine.
 
 - **Check**: `npm test` runs on every pull request. The iPhone app: the label `sim-check` on the gubernos-ios pull request builds it and runs the
   simulator check (its `AGENTS.md`).
-- **Release**: after the owner's yes in the conversation, put the label `release` on the pull request to `dev`: it is merged, the tests run, `main`
+- **Release**: after the blind review and the owner's yes in the conversation, put the label `release` on the pull request to `dev`: it is merged, the tests run, `main`
   moves forward, and the answer comes back as a comment (`.github/workflows/release.yml`). Without a pull request: `gh workflow run release.yml --ref dev`.
   On a machine with the repo, `scripts/release.sh` does the same. It releases everything on `dev`, so look at `git log origin/main..origin/dev` first.
 - **The owner's yes** comes before every `release` label; no session gives it to itself.
@@ -143,7 +148,7 @@ for it: ▶ Queue (or a bug report) sets `assigned: agent, agent: dev, agent_sta
   queued dev tasks, prints them (`id | title [labels]`, oldest first) and exits; it also marks the session alive in
   `data/dev-session.json`. Take the tasks, then start it again. `--now` prints the queue without waiting.
 - Per task: `PATCH /api/tasks/<id> {agent_state:"running"}`; read the task (`GET /api/tasks/<id>`; a bug's snapshot as
-  above); do it — test on a vault copy, `npm test`, commit and push to `dev`, release (`scripts/release.sh`), restart the service, rebuild the iPhone app when public/, local/
+  above); do it — test on a vault copy, `npm test`, commit, blind review, push to `dev`, release (`scripts/release.sh`), restart the service, rebuild the iPhone app when public/, local/
   or lib/ changed; then hand it back as above (log line + `agent_state: review`, or `blocked` with the question). A
   product choice the task doesn't settle → blocked with the question, before building.
 - The owner's ongoing conversation comes first: take the queue between turns, not in the middle of their request.
