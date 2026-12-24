@@ -132,4 +132,4 @@ no tracking, no data collected). Cloudflare Pages builds its `main` branch, so a
 push publishes, and serves it at gubernos.app (Cloudflare Pages → the project → Custom domains; the DNS records it asks for
 go to the registrar, Namecheap, or the domain's DNS moves to Cloudflare). Its "What is a personal OS" section comes from
 this repository's `public/concept.js`: `node scripts/build-concept.mjs` rewrites it there, then a pull request in the site
-repo; `gtd-app` merges it once the owner agrees (AGENTS.md → Branches and releases). Email `hello@gubernos.app` (later): Namecheap → Domain → Redirect Email → forward to your own address.
+repo; merge it once the owner agrees (AGENTS.md → Working from any session). Email `hello@gubernos.app` (later): Namecheap → Domain → Redirect Email → forward to your own address.

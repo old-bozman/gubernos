@@ -1,6 +1,6 @@
 ---
 name: blind-review
-description: Code review before any merge in gubernos, gubernos-ios or gubernos-site. A separate agent on the most capable model reviews the change blind, knowing only the task and the code; then the pull request goes to gtd-app for the check on the Mac. Use before merging or handing over a pull request, before pushing work straight to dev, or when asked to review a change.
+description: Code review before any merge in gubernos, gubernos-ios or gubernos-site. A separate agent on the most capable model reviews the change blind, knowing only the task and the code. Use before merging a pull request, before pushing work straight to dev, or when asked to review a change.
 ---
 
 # Blind review before a merge
@@ -12,7 +12,7 @@ You are the author, or the session handling the change. You prepare the packet, 
 
 ## When
 
-- Every pull request in gubernos (into `dev`), gubernos-ios and gubernos-site (into `main`), before it goes to `gtd-app` (step 5).
+- Every pull request in gubernos (into `dev`), gubernos-ios and gubernos-site (into `main`), before it is merged.
 - Before pushing work straight to `dev` in gubernos: base `origin/dev`, head `HEAD`, everything committed.
 - Two pull requests that ship together are one review with both repos in the packet.
 - A change of only docs or texts too: the reviewer checks the claims against the code.
@@ -94,19 +94,14 @@ In the pull request's description, a section `## Blind review` with one line per
 The repos are public: no details of an unfixed security hole, and nothing personal from the task. Work pushed straight to
 `dev` has no pull request: amend only the commit message with `Blind-review: <model>, merge`. The code stays as reviewed.
 
-## 5. Hand over to gtd-app
+## 5. Check and merge
 
-`gtd-app` is the Claude Code session on the developer's Mac: it has Xcode, the simulator and the real install, and it merges and
-releases (AGENTS.md → Two sessions). A cloud session can't write to it, so the pull request carries the hand-over, and the cloud
-session never merges, in any of the three repos. (If you are `gtd-app`, do the check yourself.)
+The rest is AGENTS.md → Working from any session. The session that did the work finishes it.
 
-1. With no bug open and CI green, add the label `local-check` (create it if the repo has none). `scripts/dev-queue.mjs` on the Mac
-   shows it to `gtd-app` (the owner's own pull requests only), which takes the label off once it has answered. With no session open on
-   the Mac it waits for the next one.
-2. Add a section `## Проверка для gtd-app` to the description, in Russian: which branches to build together, the steps, the expected
-   result, what the review could not verify, and what must ship together.
-3. Its answer is a comment: "ок <commit>", or what failed. If it finds a bug, fix it with a test and put the label back; that is
-   not a review round.
+- `npm test` is green on the reviewed commit. The iPhone app: the label `sim-check` on the gubernos-ios pull request, and its result.
+- No bug is open, and pull requests that must ship together are both ready.
+- Then ask the owner. After their yes: the label `release` on the gubernos pull request (it releases everything on `dev`, so look at
+  `git log origin/main..origin/dev` first); a merge in gubernos-ios; a merge in gubernos-site, which publishes the site at once.
 
 Tell the owner: the verdict, what was found and fixed, what you rejected and why, the warnings that went in, what
 nobody checked. Name the model.

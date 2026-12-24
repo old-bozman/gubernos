@@ -78,18 +78,19 @@ People's installs live in `~/.gubernos/app`, older ones in `~/gubernos`; their f
 
 The developer's own install runs from `~/gubernos-live` (a git worktree of `main`; launchd `WorkingDirectory`, `server.log`
 there; `data` and `.venv` are symlinks into this checkout), not from this folder, so a saved edit on `dev` reaches no one.
-`release.sh` updates and restarts it. To see a change before releasing: `scripts/test-server.sh start`.
+It follows `main` by itself within 10 minutes (lib/update.js); `release.sh` updates and restarts it at once. To see a change before releasing: `scripts/test-server.sh start`.
 
-## Two sessions: cloud and the developer's Mac
+## Working from any session
 
-Claude Code works on this repo in two places: cloud sessions (Linux, pull requests) and the session on the developer's Mac.
+Every session (cloud, the developer's Mac, another machine) does the whole job itself: nothing is passed to another session and nothing here
+depends on one computer. GitHub Actions does what needs a machine.
 
-- **A cloud session** opens a pull request to `dev` and stops there: no push to `dev` or `main`, no release. The description says what was not
-  checked. After the blind review it adds the label `local-check` and a section `## Проверка для gtd-app` (`gtd-app` is the Mac session). The
-  Mac session reviews it, the owner says when to merge, and the Mac session merges and releases.
-- **iPhone checks are the Mac session's.** Don't build the app or run `sim-test.sh` on GitHub's Mac runners and don't add temporary
-  workflows for it (2026-12-23: over an hour, no result; the same run on the Mac passed). Write "needs the simulator check on the Mac" in the
-  pull request and name both branches when the change spans gubernos and gubernos-ios.
+- **Check**: `npm test` runs on every pull request. The iPhone app: the label `sim-check` on the gubernos-ios pull request builds it and runs the
+  simulator check (its `AGENTS.md`).
+- **Release**: after the blind review and the owner's yes in the conversation, put the label `release` on the pull request to `dev`: it is merged, the tests run, `main`
+  moves forward, and the answer comes back as a comment (`.github/workflows/release.yml`). Without a pull request: `gh workflow run release.yml --ref dev`.
+  On a machine with the repo, `scripts/release.sh` does the same. It releases everything on `dev`, so look at `git log origin/main..origin/dev` first.
+- **The owner's yes** comes before every `release` label; no session gives it to itself.
 - **Merging to `main` in gubernos-site publishes the page at once.** The owner reads the wording of a privacy policy or support change before the merge.
 
 ## Testing changes
@@ -150,10 +151,6 @@ for it: ▶ Queue (or a bug report) sets `assigned: agent, agent: dev, agent_sta
   above); do it — test on a vault copy, `npm test`, commit, blind review, push to `dev`, release (`scripts/release.sh`), restart the service, rebuild the iPhone app when public/, local/
   or lib/ changed; then hand it back as above (log line + `agent_state: review`, or `blocked` with the question). A
   product choice the task doesn't settle → blocked with the question, before building.
-- It also prints pull requests labelled `local-check`: a cloud session's hand-over (above, Two sessions; `gtd-app` is this session). Do the steps in
-  `## Проверка для gtd-app`, answer with a comment on the pull request ("ок <commit>", or what failed and how to see it), only then take
-  the label off, and only then start the watcher again: a check cut off by a restart is printed again, not lost.
-  Merge when the owner says so.
 - The owner's ongoing conversation comes first: take the queue between turns, not in the middle of their request.
 - The fallback: every Claude Code restart (updates) kills the session's watcher, and the session then sleeps until the
   owner writes. On the developer's Mac launchd runs `scripts/dev-fallback.mjs` every 10 minutes (`scripts/dev-watch.plist`,

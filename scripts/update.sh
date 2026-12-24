@@ -22,7 +22,7 @@ restart() {
   else launchctl kickstart -k "gui/$(id -u)/com.${USER}.gubernos" 2>/dev/null || echo "(no background service — start with npm start)"; fi
 }
 
-if [[ -d .git ]]; then
+if [[ -e .git ]]; then # a file in a git worktree
   before=$(git rev-parse HEAD)
   git pull --ff-only --quiet
   after=$(git rev-parse HEAD)
