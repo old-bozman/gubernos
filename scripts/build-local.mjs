@@ -10,14 +10,14 @@ const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
 const [out, ...rest] = process.argv.slice(2);
 if (!out) { console.error('usage: build-local.mjs OUT_DIR [--mock VAULT_DIR]'); process.exit(2); }
 const mock = rest[0] === '--mock' ? rest[1] : null;
-const CORE = ['core-routes.js', 'vault.js', 'model.js', 'review.js', 'config.js', 'settings.js', 'pomodoros.js', 'cron.js', 'dates.js', 'commitments.js', 'reflection.js', 'daily.js', 'habits.js', 'clock.js', 'macfocus.js', 'wins.js', 'done-today.js'];
+const CORE = ['core-routes.js', 'vault.js', 'model.js', 'review.js', 'config.js', 'settings.js', 'pomodoros.js', 'cron.js', 'dates.js', 'commitments.js', 'reflection.js', 'daily.js', 'habits.js', 'clock.js', 'macfocus.js', 'wins.js', 'done-today.js', 'feedback.js', 'device-log.js'];
 
 // what needs a model, with Claude through the API sent by the shell (the key in the iPhone's Keychain): chat, ✦ steps, inbox
 // triage. Their ./llm.js is local/llm.js (the import map below).
 const MODEL = ['claude-loop.js', 'openai-loop.js', 'gemini-loop.js', 'chat.js', 'assist.js', 'triage.js', 'article.js', 'voice-parse.js', 'planner.js'];
 // every lib/ file a bundled file imports must be bundled, or the offline app hangs on "Reading your system folder"
 for (const f of [...CORE, ...MODEL]) for (const [, dep] of fs.readFileSync(path.join(ROOT, 'lib', f), 'utf8').matchAll(/from '\.\/([\w-]+\.js)'/g)) {
-  if (![...CORE, ...MODEL, 'llm.js', 'calendar.js'].includes(dep)) { console.error(`build-local: lib/${f} imports ./${dep}, which is not bundled (CORE or MODEL in scripts/build-local.mjs)`); process.exit(1); }
+  if (![...CORE, ...MODEL, 'llm.js', 'calendar.js', 'voice.js'].includes(dep)) { console.error(`build-local: lib/${f} imports ./${dep}, which is not bundled (CORE or MODEL in scripts/build-local.mjs)`); process.exit(1); }
 }
 fs.rmSync(out, { recursive: true, force: true });
 fs.cpSync(path.join(ROOT, 'public'), out, { recursive: true });
@@ -36,6 +36,7 @@ const importmap = { imports: {
   '/public/parse.js': '/parse.js', // lib/voice-parse.js imports ../public/parse.js
   '/lib/llm.js': '/local/llm.js', // the model on the phone: the API through the shell
   '/lib/onboarding.js': '/local/onboarding.js', // the first interview on the phone, on its API key
+  '/lib/voice.js': '/local/voice.js', // the Mac's speech engines: none on the phone (a bug report only asks which)
   '/lib/calendar.js': '/local/calendar.js', // no calendar on the phone yet: Plan the day plans the workday (lib/planner.js)
 } };
 let html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8')
@@ -58,6 +59,7 @@ walkKit();
 fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify(kit));
 
 if (mock) {
+  fs.writeFileSync(path.join(out, 'VERSION'), 'gubernos mock\n'); // the app's: gubernos-ios scripts/build-web.sh
   const vault = {};
   const walk = (dir, rel = '') => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -75,6 +77,8 @@ window.gubernosMockBridge = { call: async (m) => {
   if (m.op === 'load') { const b = await (await fetch('/vault.json')).json(); b.data = JSON.parse(localStorage.getItem('gubernos-data') || '{}'); return b; }
   // the shell's Claude API call: the page that serves this bundle answers it (a test stands in for the API there)
   if (m.op === 'claude' || m.op === 'openai' || m.op === 'gemini') { const r = await fetch('/' + m.op, { method: 'POST', body: m.body }); const t = await r.text(); if (!r.ok) throw new Error(t || m.op + ' failed'); return t; }
+  // a bug report to the developer's relay: the page that serves this bundle answers for it
+  if (m.op === 'relay') { const r = await fetch('/relay', { method: 'POST', body: JSON.stringify(m) }); return { status: r.status, text: await r.text() }; }
   if (m.op === 'native') { const v = localStorage.getItem('gubernos-mock-vendor') || 'anthropic'; const mac = localStorage.getItem('gubernos-mock-mac') || ''; return v === 'none' ? { mac, claudeKey: false, keyVendor: '' } : { mac, claudeKey: true, keyVendor: v }; } // which key and Mac a test's phone has
   window.gubernosWrites.push(m);
   // the queue for the Mac (gubernos-ios Gubernos/Outbox.swift): the page adds and settles, the shell adds too

@@ -64,7 +64,7 @@ Description and promotional text are copies of en-US: change both together. "Wha
 
 **In-App Events** (images: 1920×1080 card, 1080×1920 page; name 30, short 50, long 120 characters; a goal with an end date, not a routine activity)
 - New Year reset, Jan 1–14 2027.
-- Three weekly reviews, Jan 15–31 2027, sent for review 2026-12-24. Opens Today: the app has no `gubernos://weekly` yet (planned for 1.0.3; then change the event's link).
+- Three weekly reviews, Jan 15–31 2027, sent for review 2026-12-24. Opens Today: `gubernos://weekly` comes with 1.0.3 (change the event's link once 1.0.3 is out).
 
 **Promotional text (170, changes without a version)**
 New Year, set 2026-12-21: New year, one #1 a day. Habits that know why, a 5-minute evening reflection, and an AI that plans around what matters. Free, no account.
@@ -76,7 +76,7 @@ The answer in App Store Connect is **Data Not Collected**; Alex decided on 2026-
 gubernos-ios lists no collected types either.
 
 What leaves the phone, and where it goes:
-- **Bug reports and ideas** the user sends from the app paired with a computer: that computer sends them through relay.gubernos.app into the developer's private GitHub repository, where they stay until deleted (lib/feedback.js, relay/worker.js).
+- **Bug reports and ideas** the user sends from the app paired with a computer: that computer sends them through relay.gubernos.app into the developer's private GitHub repository, where they stay until deleted (lib/feedback.js, relay/worker.js). From 1.0.3 the iPhone on its own sends them the same way (gubernos-ios Gubernos/Relay.swift): **before 1.0.3 is submitted**, check the answer above with Alex again, and change "your Mac sends it" in the site's privacy.html.
 - **Notifications** from the computer pass through the relay to Apple and aren't stored or logged (relay/worker.js `push`, wrangler.toml observability off).
 - **The phone's connection to the computer** runs by default through a Cloudflare Tunnel in the developer's account. We don't store the traffic; Cloudflare may keep request data (IP addresses, page addresses).
 - **AI on the user's own API key**: the phone calls the provider directly; nothing comes to us.

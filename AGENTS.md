@@ -130,6 +130,8 @@ data/feedback/<id>.html` (renders the snapshot with the live app.css at the owne
 `data/feedback/<id>-N.jpg`). Handle it, then hand it back for review on the task: append an `## Agent log` line
 (`POST /api/tasks/<id>/log {author:"claude", text}`) and `PATCH /api/tasks/<id> {assigned:"agent", agent_state:"review", status:"new"}` —
 the owner gets the "Agent finished" push and accepts or sends back. A question back = the same, with `agent_state: blocked`.
+The iPhone app without a Mac sends its reports itself, through the shell (`reportNow`, `local/boot.js`, gubernos-ios
+`Gubernos/Relay.swift`); with a Mac that is away they wait in the queue for it.
 Reports from other people's installs arrive as GitHub issues (`gh issue list -R <repo> --label feedback`); answer with a
 comment (it reaches their task, marked blocked) and close the issue when fixed (their task goes to review). Their
 snapshot: the gist linked in the issue (`--filename <id>-share.html`), rendered with `scripts/feedback-view.mjs`.

@@ -16,6 +16,8 @@
 //   {op: 'listen', free} / 'listenMode' / 'listenStop' / 'listenCancel' → voice on the phone; text comes via window.gubernosSpeech
 //   {op: 'claude', body, timeoutMs}     → a Claude API response (body and reply: JSON text): the shell sends it with the key from the iPhone's Keychain
 //                                          (local/llm.js); the chat, ✦ steps and inbox triage work without the Mac
+//   {op: 'relay', method, path, body}   → {status, text}  a bug report to the developer's relay (relay/worker.js /feedback) and its
+//                                          answers: the shell sends it, a page can't (another origin)
 // A test page sets window.gubernosMockBridge with the same call().
 const native = window.webkit?.messageHandlers?.gubernos;
 const bridge = native ? { call: (m) => native.postMessage(m) } : window.gubernosMockBridge;
@@ -43,6 +45,10 @@ const alone = !!info && !info.mac && !boot.mirror; // no answer: as if there is 
 info ||= {};
 const NEEDS = alone ? 'This needs a computer as the server: Settings → This iPhone → Mac (gubernos.app)' : 'This needs the Mac, and it isn’t reachable right now';
 globalThis.gubernosAlone = alone;
+// Bug reports (menu → Report): on this iPhone alone the app sends them itself; with a Mac that is away they wait for it.
+const RELAY = 'https://relay.gubernos.app';
+if (alone) Object.assign(process.env, { GUBERNOS_FEEDBACK_RELAY: RELAY, GUBERNOS_IOS: `iOS ${navigator.userAgent.match(/ OS (\d+(?:_\d+)*)/)?.[1].replace(/_/g, '.') || '?'}`,
+  GUBERNOS_APP_VERSION: `iPhone app ${info.version || '?'} (${await fetch('/VERSION').then((r) => (r.ok ? r.text() : ''), () => '').then((t) => t.trim().split(/\s+/)[1] || '?')})` });
 vfs.load('/vault', boot.vault || {});
 vfs.load('/data', boot.data || {});
 if (boot.config) vfs.load('/home/.config/gubernos', { 'config.json': JSON.stringify(boot.config) });
@@ -76,7 +82,19 @@ async function refresh() {
 const routes = [];
 const route = (method, pattern, handler) => routes.push({ method, re: new RegExp(`^${pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`), handler });
 const { registerCore, routeParams } = await import('/lib/core-routes.js');
-registerCore(route, { stateExtras: () => ({ local: true, ...(native && window.gubernosNative?.speech ? { voice: 'device' } : {}) }) }); // device: the shell recognizes speech (app.js deviceVoiceCapture)
+const { clientConfig } = await import('/lib/config.js');
+// feedbackRemote: the report form says where a report goes and asks about the screenshots, whoever sends it
+registerCore(route, { stateExtras: () => ({ local: true, me: { ...clientConfig(), feedbackRemote: true }, ...(native && window.gubernosNative?.speech ? { voice: 'device' } : {}) }) }); // device: the shell recognizes speech (app.js deviceVoiceCapture)
+let Feedback = null;
+if (alone) {
+  Feedback = await import('/lib/feedback.js');
+  route('POST', '/api/feedback', (_, __, b) => Feedback.reportNow(b));
+  route('POST', '/api/tasks/:id/reply-dev', async ({ id }, _, b) => {
+    const t = await Feedback.replyRemote(id, String(b.text || '').trim());
+    if (!t) throw Object.assign(new Error('not a report sent to the developer'), { status: 400 });
+    return t;
+  });
+}
 // a shell that can send to the Claude API (gubernos-ios Gubernos/Claude.swift): what needs a model runs here too, on the owner's key
 const claude = !native || window.gubernosNative?.claude;
 let Triage = null, Llm = null;
@@ -123,6 +141,14 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
 // replay: a queued request again: 'memory' (only this copy; the Mac gets it from the queue) or 'direct' (to the files), at = when it was made
 async function handle(method, url, body, { replay = null, at = null } = {}) {
   const u = new URL(url, location.href);
+  // a bug report while the Mac is away: the Mac sends it when it's back, with the screen as it was. A queue that can't be
+  // written is an error: the report is still in the form
+  if (!alone && method === 'POST' && u.pathname === '/api/feedback' && !replay) {
+    const op = { method, url: u.pathname, body, at: new Date().toISOString(), why: 'a bug report: the Mac sends it' };
+    try { await bridge.call({ op: 'queue', items: [op] }); } catch (e) { return json(503, { error: `Not kept (${e?.message || e}). Your text is still here: try again` }); }
+    outbox.push(op); known.add(opKey(op)); badge();
+    return json(200, { queued: true });
+  }
   const r = routes.find((x) => x.method === method && x.re.test(u.pathname));
   if (!r) return json(503, { error: NEEDS });
   const change = method !== 'GET';
@@ -206,6 +232,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) adop
 const realFetch = window.fetch.bind(window);
 window.fetch = (input, init = {}) => {
   const url = typeof input === 'string' ? input : input.url;
+  if (url.startsWith(`${RELAY}/`)) return bridge.call({ op: 'relay', method: init.method || 'GET', path: url.slice(RELAY.length), body: init.body || '' }).then((r) => new Response(r.text, { status: r.status }));
   const path = new URL(url, location.href).pathname;
   if (!path.startsWith('/api/')) return realFetch(input, init);
   if (typeof init.body !== 'string' && init.body != null) return Promise.resolve(json(503, { error: NEEDS })); // audio, uploads
@@ -253,6 +280,21 @@ if (Triage && native) {
   };
   setTimeout(sweep, 5000);
   setInterval(sweep, 60000);
+}
+
+// the developer's answers to reports sent from here (as the Mac does it, lib/feedback.js startSync): soon after the start, then
+// every 20 minutes and when the app comes back to the front
+if (Feedback) {
+  let last = 0;
+  const answers = async () => {
+    if (Date.now() - last < 60e3) return;
+    last = Date.now();
+    try { await refresh(); if (await Feedback.syncRemote()) dispatchEvent(new Event('gubernos-changed')); } catch (e) { console.warn('[feedback]', e?.message || e); }
+  };
+  setTimeout(answers, 5000);
+  setInterval(answers, 20 * 60e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) answers(); });
+  window.gubernosAnswers = () => { last = 0; return answers(); }; // tests
 }
 
 // files iCloud is still bringing: look again every 10 s; reload once they're all here (or a good part of them)

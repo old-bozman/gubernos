@@ -1689,8 +1689,8 @@ async function sendFeedback({ kind = 'bug', text = '', images = [], snapshot = s
   // the iPhone app hands the Mac its latest log first, so the report carries it (when its owner shares it; 3 s at most)
   const h = window.gubernosNative && window.webkit?.messageHandlers?.gubernos;
   if (h) await Promise.race([h.postMessage({ op: 'pushLog' }).catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
-  await api('POST', '/api/feedback', { kind, text, images, snapshot, context, errors: ERRS, share });
-  toast(ME().feedbackRemote ? `${kind === 'idea' ? 'Idea' : 'Bug'} sent to the developer — answers come back to the task` : `${kind === 'idea' ? 'Idea' : 'Bug'} sent — Claude sees it with this screen`);
+  const r = await api('POST', '/api/feedback', { kind, text, images, snapshot, context, errors: ERRS, share });
+  toast(r.queued ? `${kind === 'idea' ? 'Idea' : 'Bug'} kept on this iPhone — your Mac sends it when it’s back` : ME().feedbackRemote ? `${kind === 'idea' ? 'Idea' : 'Bug'} sent to the developer — answers come back to the task` : `${kind === 'idea' ? 'Idea' : 'Bug'} sent — Claude sees it with this screen`);
   load();
 }
 // A screenshot from Photos, downsized to a JPEG (≤1600 px) so it travels light.
