@@ -1,5 +1,5 @@
-// npm test itself must not be able to hang: a release waits on it. A test process that dies halfway through a message leaves
-// node's runner spinning for ever; the deadline in tests/run.mjs has to end that as a failure.
+// npm test itself must not be able to hang: a release waits on it. Whatever never ends (a test file, or node's own runner: up to
+// Node 25 half a message from a dying test left it spinning), the deadline in tests/run.mjs has to end it as a failure.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -16,8 +16,8 @@ test('a run that hangs is stopped at the limit and fails, saying why', { timeout
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gubernos-runner-'));
   try {
     const hang = path.join(d, 'hang.test.mjs');
-    // the runner's message header, a length, and no body
-    fs.writeFileSync(hang, "import fs from 'node:fs';\nfs.writeSync(1, Buffer.from([0xff, 0x0f, 0, 0, 1, 0, 1, 2, 3]));\n");
+    // asleep for ever without giving its event loop a turn (Node 26 no longer hangs on half a runner message, 2026-12-28)
+    fs.writeFileSync(hang, 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);\n');
     const t0 = Date.now();
     const r = spawnSync(process.execPath, [path.join(ROOT, 'tests/run.mjs'), hang], { encoding: 'utf8', env: { ...env, GUBERNOS_TEST_LIMIT_MS: '4000' }, timeout: 40000 });
     assert.equal(r.status, 1, `exit ${r.status} ${r.signal || ''}`);

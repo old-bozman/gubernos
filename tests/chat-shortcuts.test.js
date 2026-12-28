@@ -49,15 +49,19 @@ test('voice: an empty recorder → the meter’s copy is sent', { timeout: 90000
       window.MediaRecorder = class { constructor() { this.state = 'inactive'; this.mimeType = 'audio/mp4'; }
         static isTypeSupported(t) { return t === 'audio/mp4'; }
         start() { this.state = 'recording'; } stop() { this.state = 'inactive'; setTimeout(() => this.onstop?.(), 10); } };
+      const mk = AudioContext.prototype.createScriptProcessor; window.__heard = 0;
+      AudioContext.prototype.createScriptProcessor = function (...a) { const n = mk.apply(this, a); n.addEventListener('audioprocess', (e) => { window.__heard += e.inputBuffer.duration; }); return n; };
       const f = window.fetch; window.fetch = (u, o) => { if (String(u).startsWith('/api/voice') && o?.body instanceof Blob) window.__sent = { type: o.body.type, size: o.body.size }; return f(u, o); };`);
     await page.resize(392, 735, true);
     await page.goto(`${s.url}/#/today`);
     assert.ok(await page.waitFor('!!document.getElementById("mic") && /Today/.test(document.body.innerText)', 15000));
     const tap = (expression) => page.send('Runtime.evaluate', { expression, userGesture: true }); // a real tap: audio may start
+    // down and up at once: with a timer between them a busy machine turned the tap into a hold of 1.2 s (push-to-talk, sent empty)
     await tap(`(() => { const m = document.getElementById("mic"); const o = { bubbles: true, pointerId: 1 };
-      m.dispatchEvent(new PointerEvent("pointerdown", o)); setTimeout(() => document.dispatchEvent(new PointerEvent("pointerup", o)), 50); })()`);
+      m.dispatchEvent(new PointerEvent("pointerdown", o)); document.dispatchEvent(new PointerEvent("pointerup", o)); })()`);
     assert.ok(await page.waitFor('!!document.querySelector("[data-act=qa-mic]")', 5000), 'recording never started');
-    await new Promise((r) => setTimeout(r, 1500));
+    // a second of sound, however long a busy machine takes to give it (a fixed 1.5 s was too short under load)
+    assert.ok(await page.waitFor('window.__heard >= 1', 20000), 'the meter heard nothing');
     await tap('document.querySelector("[data-act=qa-mic]").click()');
     assert.ok(await page.waitFor('!!window.__sent', 8000), 'nothing was sent');
     const sent = await page.eval('window.__sent');
