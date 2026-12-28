@@ -47,7 +47,7 @@ const NEEDS = alone ? 'This needs a computer as the server: Settings → This iP
 globalThis.gubernosAlone = alone;
 // Bug reports (menu → Report): on this iPhone alone the app sends them itself; with a Mac that is away they wait for it.
 const RELAY = 'https://relay.gubernos.app';
-if (alone) Object.assign(process.env, { GUBERNOS_FEEDBACK_RELAY: RELAY, GUBERNOS_IOS: `iOS ${navigator.userAgent.match(/ OS (\d+(?:_\d+)*)/)?.[1].replace(/_/g, '.') || '?'}`,
+if (alone) Object.assign(process.env, { GUBERNOS_FEEDBACK_RELAY: RELAY, GUBERNOS_IOS: `iOS ${info.ios || '?'}`,
   GUBERNOS_APP_VERSION: `iPhone app ${info.version || '?'} (${await fetch('/VERSION').then((r) => (r.ok ? r.text() : ''), () => '').then((t) => t.trim().split(/\s+/)[1] || '?')})` });
 vfs.load('/vault', boot.vault || {});
 vfs.load('/data', boot.data || {});
