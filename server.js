@@ -44,6 +44,7 @@ import { clock, validAt } from './lib/clock.js';
 import { report, replyRemote, startSync as feedbackSync } from './lib/feedback.js';
 import { startInbox as feedbackInbox } from './lib/feedback-inbox.js';
 import * as DeviceLog from './lib/device-log.js';
+import * as OfflineSeen from './lib/offline-seen.js';
 
 const HOST = process.env.HOST || '127.0.0.1';
 const PUBLIC = path.join(path.dirname(new URL(import.meta.url).pathname), 'public');
@@ -113,6 +114,7 @@ function res0(fn) { try { fn(); } catch (e) { console.error(e); } }
 // ---------- routing ----------
 const requestClock = new AsyncLocalStorage();
 clock.at = () => requestClock.getStore()?.at || null;
+clock.again = () => !!clock.at();
 const routes = [];
 const route = (method, pattern, handler) => routes.push({ method, re: new RegExp(`^${pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`), handler });
 
@@ -391,7 +393,10 @@ const server = http.createServer(async (req, res) => {
         // an edit from the iPhone's offline queue runs at the time it was made there (lib/clock.js)
         const at = req.method !== 'GET' ? validAt(req.headers['x-gubernos-at']) : null;
         if (req.headers['x-gubernos-at']) console.log(`[offline] ${req.method} ${url.pathname} queued on the phone at ${req.headers['x-gubernos-at']}${req.headers['x-gubernos-why'] ? ` — direct write failed: ${decodeURIComponent(String(req.headers['x-gubernos-why'])).slice(0, 500)}` : ''}`);
-        const out = await requestClock.run({ at }, () => r.handler(routeParams(m.groups), Object.fromEntries(url.searchParams), body));
+        const seen = at && OfflineSeen.key(at, req.method, url.pathname + url.search, body); // before the handler: a route may add to the body
+        const out = seen && OfflineSeen.has(seen) ? { ok: true, already: true }
+          : await requestClock.run({ at }, () => r.handler(routeParams(m.groups), Object.fromEntries(url.searchParams), body));
+        if (seen && !out?.already) OfflineSeen.add(seen);
         if (req.method !== 'GET') changed(true);
         // big answers (the state is ~200 KB) go compressed: the phone gets them through a tunnel, 2026-11-10 one outlasted its limit
         const text = JSON.stringify(out);
