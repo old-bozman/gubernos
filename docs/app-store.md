@@ -72,11 +72,13 @@ Before it (put back after the New Year): One working model of your life, run in 
 
 ## App Privacy ("nutrition label")
 
-The answer in App Store Connect is **Data Not Collected**; Alex decided on 2026-12-22 to leave it as it is. `PrivacyInfo.xcprivacy` in
-gubernos-ios lists no collected types either.
+From 1.0.3 the iPhone itself sends bug reports, and Apple's exception for feedback forms asks for the user's name in the form (we have
+none), so **Data Not Collected** no longer fits. Alex decided on 2026-12-28: declare what a report carries, all of it **not linked to
+identity, no tracking, purpose App Functionality**: Customer Support, Other User Content (the copy of the screen), Photos or Videos
+(screenshots), Other Diagnostic Data (device, version, errors). `PrivacyInfo.xcprivacy` in gubernos-ios lists the same four.
 
 What leaves the phone, and where it goes:
-- **Bug reports and ideas** the user sends from the app paired with a computer: that computer sends them through relay.gubernos.app into the developer's private GitHub repository, where they stay until deleted (lib/feedback.js, relay/worker.js). From 1.0.3 the iPhone on its own sends them the same way (gubernos-ios Gubernos/Relay.swift): **before 1.0.3 is submitted**, check the answer above with Alex again, and change "your Mac sends it" in the site's privacy.html.
+- **Bug reports and ideas** the user sends from the app paired with a computer: that computer sends them through relay.gubernos.app into the developer's private GitHub repository, where they stay until deleted (lib/feedback.js, relay/worker.js). From 1.0.3 the iPhone on its own sends them the same way (gubernos-ios Gubernos/Relay.swift).
 - **Notifications** from the computer pass through the relay to Apple and aren't stored or logged (relay/worker.js `push`, wrangler.toml observability off).
 - **The phone's connection to the computer** runs by default through a Cloudflare Tunnel in the developer's account. We don't store the traffic; Cloudflare may keep request data (IP addresses, page addresses).
 - **AI on the user's own API key**: the phone calls the provider directly; nothing comes to us.
