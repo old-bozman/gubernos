@@ -21,7 +21,11 @@ async function start(args) {
   if (!fs.existsSync(CHROME)) throw new Error(`no Chrome at ${CHROME} (set GUBERNOS_CHROME)`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gubernos-chrome-'));
   // on Linux without its sandbox: Ubuntu 24's AppArmor blocks it for a Chromium that isn't installed system-wide
-  const proc = spawn(CHROME, ['--headless=new', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', ...args, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  // MacAppCodeSignClone: on a Mac every launch clones the whole app into the temp folders and only a clean quit removes it (gigabytes
+  // after some weeks of tests). One list with the caller's own: Chrome takes only the last --disable-features
+  const off = ['MacAppCodeSignClone', ...args.filter((a) => a.startsWith('--disable-features=')).map((a) => a.slice('--disable-features='.length))].join(',');
+  args = args.filter((a) => !a.startsWith('--disable-features='));
+  const proc = spawn(CHROME, ['--headless=new', `--disable-features=${off}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', ...args, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   let chromeLog = '', gone = null;
   proc.stderr.on('data', (d) => { chromeLog = (chromeLog + d).slice(-2000); });
   proc.once('exit', (code, signal) => { gone = `Chrome exited (${code ?? signal}): ${chromeLog.slice(-500)}`; for (const w of waiting.values()) w.reject(new Error(gone)); waiting.clear(); });
